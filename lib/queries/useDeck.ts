@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../supabase';
+import { logger } from '../logger';
 import type { Place } from '../../types/place';
 
 export const deckKeys = {
@@ -40,7 +41,7 @@ export function useDeck(params: DeckParams) {
       try {
         return await fetchDeck(params);
       } catch (e) {
-        console.error('[useDeck] fetch failed:', e);
+        logger.error('[useDeck] fetch failed', e);
         throw e;
       }
     },

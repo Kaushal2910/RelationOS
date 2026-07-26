@@ -47,6 +47,14 @@ export default function TabsLayout() {
         options={{ href: null, title: 'Schedule Date' }}
       />
       <Tabs.Screen
+        name="calendar/edit-item"
+        options={{ href: null, title: 'Edit Plan' }}
+      />
+      <Tabs.Screen
+        name="calendar/snap-preview"
+        options={{ href: null, title: 'Daily Snap Preview' }}
+      />
+      <Tabs.Screen
         name="memory/log"
         options={{ href: null, title: 'Log Memory' }}
       />

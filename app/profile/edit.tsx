@@ -8,6 +8,7 @@ import { useTheme } from '../../theme/useTheme';
 import { useSessionStore } from '../../stores/session';
 import { useProfile, useUpdateProfile } from '../../lib/queries/useProfile';
 import { uploadAvatar } from '../../lib/storage';
+import { logger } from '../../lib/logger';
 
 /**
  * Edit Profile Screen (P6/P1).
@@ -85,7 +86,7 @@ export default function EditProfileScreen() {
 
       router.back();
     } catch (err: any) {
-      console.error('[edit-profile] Failed:', err);
+      logger.error('[edit-profile] Failed', err);
       Alert.alert('Error', err?.message || 'Failed to save changes');
     } finally {
       setUploading(false);

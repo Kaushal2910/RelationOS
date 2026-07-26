@@ -14,6 +14,7 @@ import { useSessionStore } from '../../../stores/session';
 import { useProfile } from '../../../lib/queries/useProfile';
 import { uploadMemoryPhoto } from '../../../lib/storage';
 import { supabase } from '../../../lib/supabase';
+import { logger } from '../../../lib/logger';
 
 const schema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -45,7 +46,7 @@ type FormValues = z.infer<typeof schema>;
 export default function LogMemoryScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const params = useLocalSearchParams<{ date?: string }>();
+  const params = useLocalSearchParams<{ date?: string; place_id?: string; title?: string }>();
   const userId = useSessionStore((s) => s.session?.user.id);
   const { data: profile } = useProfile(userId);
   const coupleId = profile?.couple_id ?? undefined;
@@ -60,10 +61,10 @@ export default function LogMemoryScreen() {
   const { control, handleSubmit, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      title: '',
+      title: params.title || '',
       note: '',
       memory_date: params.date || new Date().toISOString().split('T')[0],
-      place_id: null,
+      place_id: params.place_id || null,
     },
   });
 
@@ -138,7 +139,7 @@ export default function LogMemoryScreen() {
 
       router.back();
     } catch (err: any) {
-      console.error('[log-memory] Failed:', err);
+      logger.error('[log-memory] Failed', err);
       setError(err?.message || 'Failed to save memory');
     } finally {
       setUploading(false);

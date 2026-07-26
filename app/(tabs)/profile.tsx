@@ -47,14 +47,14 @@ export default function ProfileScreen() {
   const unpair = useUnpair(userId);
 
   const streak = useMemo(() => {
-    if (!couple?.paired_at) return 0;
+    if (!couple?.last_snap_at) return 0;
     try {
-      const days = differenceInDays(new Date(), parseISO(couple.paired_at));
-      return Math.max(1, days + 1);
+      const days = differenceInDays(new Date(), parseISO(couple.last_snap_at));
+      return days <= 1 ? (couple.streak_count || 0) : 0;
     } catch {
-      return 1;
+      return 0;
     }
-  }, [couple?.paired_at]);
+  }, [couple?.last_snap_at, couple?.streak_count]);
 
   const handleUnpair = () => {
     Alert.alert(

@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, withSpring, useSharedValue } from 'react-native-reanimated';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
@@ -49,6 +50,21 @@ export function DeckStack() {
 
   const safePlaces = places ?? [];
   const count = safePlaces.length;
+
+  const { height: screenHeight, width: screenWidth } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+
+  // Deduct Top Inset + Header (56px) + Tabs (49px) + bottom/top padding (48px)
+  const maxAvailableHeight = screenHeight - insets.top - insets.bottom - 153;
+  const maxAvailableWidth = screenWidth - 32; // px-base on each side
+
+  let cardHeight = maxAvailableWidth * (4 / 3);
+  let cardWidth = maxAvailableWidth;
+
+  if (cardHeight > maxAvailableHeight) {
+    cardHeight = maxAvailableHeight;
+    cardWidth = cardHeight * (3 / 4);
+  }
 
   // Background card animated values (springs background cards to new positions
   // when the index changes).
@@ -104,7 +120,7 @@ export function DeckStack() {
   if (isLoading) {
     return (
       <View className="flex-1 items-center justify-center px-base" style={styles.stackContainer}>
-        <View style={styles.cardSlot}>
+        <View style={[styles.cardSlot, { width: cardWidth, height: cardHeight, alignSelf: 'center' }]}>
           <PlaceCardSkeleton />
         </View>
       </View>

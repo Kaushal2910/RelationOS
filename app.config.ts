@@ -36,6 +36,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     'expo-router',
     'expo-font',
+    '@react-native-community/datetimepicker',
+    [
+      'expo-image-picker',
+      {
+        cameraPermission: 'Allow RelationOS to take daily snaps and date photos.',
+        photosPermission: 'Allow RelationOS to access your photos for memories.',
+      }
+    ],
+    'expo-notifications',
+    'expo-location',
     [
       'expo-splash-screen',
       {

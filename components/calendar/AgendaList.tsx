@@ -65,18 +65,30 @@ export function AgendaList({ date, items, onCreateItem, onItemPress }: AgendaLis
                   <Text className="font-inter-semibold text-body-strong leading-tight text-text flex-1" numberOfLines={1}>
                     {item.title}
                   </Text>
-                  <View className={`px-2 py-0.5 rounded-full ${
-                    item.status === 'planned' ? 'bg-primary-soft' :
-                    item.status === 'done' ? 'bg-secondary-soft' :
-                    'bg-surface-alt'
-                  }`}>
-                    <Text className={`text-[10px] font-inter-semibold uppercase tracking-wider ${
-                      item.status === 'planned' ? 'text-primary' :
-                      item.status === 'done' ? 'text-secondary' :
-                      'text-text-muted'
+                  <View className="flex-row items-center gap-xs">
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        // Route directly to edit-item instead of place detail
+                        onItemPress(item);
+                      }}
+                      className="px-2 py-1 rounded bg-surface-alt border border-border"
+                    >
+                      <Text className="text-[10px] font-inter-semibold text-text-muted">Edit</Text>
+                    </Pressable>
+                    <View className={`px-2 py-0.5 rounded-full ${
+                      item.status === 'planned' ? 'bg-primary-soft' :
+                      item.status === 'done' ? 'bg-secondary-soft' :
+                      'bg-surface-alt'
                     }`}>
-                      {item.status}
-                    </Text>
+                      <Text className={`text-[10px] font-inter-semibold uppercase tracking-wider ${
+                        item.status === 'planned' ? 'text-primary' :
+                        item.status === 'done' ? 'text-secondary' :
+                        'text-text-muted'
+                      }`}>
+                        {item.status}
+                      </Text>
+                    </View>
                   </View>
                 </View>
 

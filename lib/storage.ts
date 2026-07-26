@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { logger } from './logger';
 
 const MEMORY_MEDIA_BUCKET = 'memory-media';
 
@@ -19,7 +20,7 @@ export async function uploadMemoryPhoto(
       resolve(xhr.response);
     };
     xhr.onerror = function (e) {
-      console.error('[storage] Blob conversion failed:', e);
+      logger.error('[storage] Blob conversion failed', e);
       reject(new TypeError('Network request failed'));
     };
     xhr.responseType = 'blob';
@@ -55,7 +56,7 @@ export async function uploadAvatar(
       resolve(xhr.response);
     };
     xhr.onerror = function (e) {
-      console.error('[storage] Blob conversion failed:', e);
+      logger.error('[storage] Blob conversion failed', e);
       reject(new TypeError('Network request failed'));
     };
     xhr.responseType = 'blob';
@@ -114,7 +115,7 @@ export async function getSignedMemoryUrls(paths: string[]): Promise<Map<string, 
       const url = await getSignedMemoryUrl(path);
       result.set(path, url);
     } catch (error) {
-      console.error(`[storage] Failed to get signed URL for ${path}:`, error);
+      logger.error('[storage] Failed to get signed URL', error, { path });
     }
   }
 

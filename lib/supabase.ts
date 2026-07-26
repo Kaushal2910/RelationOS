@@ -1,23 +1,14 @@
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Constants from 'expo-constants';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
+import { ENV } from './env';
 
-const extra = Constants.expoConfig?.extra ?? {};
-const supabaseUrl = (extra.supabaseUrl as string | undefined) ?? '';
-const supabaseKey = (extra.supabaseKey as string | undefined) ?? '';
-
-if (!supabaseUrl || !supabaseKey) {
-  // Surfaced early so a missing/typo'd .env fails loudly instead of silent empty decks.
-  console.warn(
-    '[supabase] Missing EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_KEY. ' +
-      'Check .env and restart Expo with cache cleared (npx expo start -c).'
-  );
-}
+// env.ts already throws at import time if config is missing/invalid —
+// the check that was here is now fail-fast, not just a warning.
 
 // Client uses the publishable/anon key only — RLS is the real security boundary.
-export const supabase = createClient<Database>(supabaseUrl, supabaseKey, {
+export const supabase = createClient<Database>(ENV.EXPO_PUBLIC_SUPABASE_URL, ENV.EXPO_PUBLIC_SUPABASE_KEY, {
   auth: {
     storage: AsyncStorage,
     autoRefreshToken: true,

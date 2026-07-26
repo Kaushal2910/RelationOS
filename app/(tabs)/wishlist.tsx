@@ -2,7 +2,7 @@ import { FlatList, Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Star } from 'lucide-react-native';
+import { Star, CalendarPlus } from 'lucide-react-native';
 import { useSessionStore } from '../../stores/session';
 import { useProfile } from '../../lib/queries/useProfile';
 import { useWishlist, type WishlistItem } from '../../lib/queries/useWishlist';
@@ -143,6 +143,21 @@ function WishlistCard({ item }: { item: WishlistItem }) {
               Matched on {matchedDate}
             </Text>
           ) : null}
+        </View>
+
+        {/* Plan Shortcut Button */}
+        <View className="justify-center items-center px-base pr-md">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Plan date here"
+            onPress={(e) => {
+              e.stopPropagation();
+              router.push(`/(tabs)/calendar/create-item?place_id=${place.id}` as any);
+            }}
+            className="w-10 h-10 rounded-full bg-primary-soft items-center justify-center active:scale-90"
+          >
+            <CalendarPlus size={18} color={tokens.primary} />
+          </Pressable>
         </View>
       </View>
     </Pressable>

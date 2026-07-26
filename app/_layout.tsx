@@ -19,6 +19,8 @@ import { supabase } from '../lib/supabase';
 import { useTheme } from '../theme/useTheme';
 import { useSessionStore } from '../stores/session';
 import { useProfile } from '../lib/queries/useProfile';
+import { ErrorBoundary } from '../lib/errorBoundary';
+import { logger } from '../lib/logger';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -66,6 +68,35 @@ function AuthGate({ children }: { children: ReactNode }) {
     }
   }, [session, profile, profileLoading, segments, router]);
 
+  // Realtime subscription to notice partner unpairing (which nullifies current user's couple_id via migration trigger)
+  useEffect(() => {
+    if (!userId) return;
+    const channel = supabase
+      .channel(`profile-unpair-watch-${userId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'profiles',
+          filter: `id=eq.${userId}`,
+        },
+        (payload) => {
+          const newCoupleId = (payload.new as any).couple_id;
+          if (!newCoupleId && profile?.couple_id) {
+            // Partner unpaired! Invalidate profile & couple queries to trigger route bouncer
+            queryClient.invalidateQueries({ queryKey: ['profile', userId] });
+            queryClient.invalidateQueries({ queryKey: ['couple'] });
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [userId, profile?.couple_id]);
+
   return <>{children}</>;
 }
 
@@ -98,7 +129,7 @@ export default function RootLayout() {
       })
       .catch((err) => {
         if (cancelled) return;
-        console.error('[bootstrap] getSession failed, continuing unauthenticated:', err);
+        logger.error('[bootstrap] getSession failed, continuing unauthenticated', err);
         setSession(null);
         setBootstrapping(false);
       });
@@ -117,7 +148,7 @@ export default function RootLayout() {
   const [timedOut, setTimedOut] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => {
-      console.warn('[bootstrap] Ready timeout triggered, forcing app launch');
+      logger.warn('[bootstrap] Ready timeout triggered, forcing app launch');
       setTimedOut(true);
     }, 5000);
     return () => clearTimeout(timer);
@@ -126,7 +157,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (ready || timedOut) {
       SplashScreen.hideAsync().catch((err) => {
-        console.error('[bootstrap] Failed to hide splash screen:', err);
+        logger.error('[bootstrap] Failed to hide splash screen', err);
       });
     }
   }, [ready, timedOut]);
@@ -134,20 +165,47 @@ export default function RootLayout() {
   if (!ready && !timedOut) return null;
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <QueryClientProvider client={queryClient}>
-          <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-          <AuthGate>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: tokens.bg },
-              }}
-            />
-          </AuthGate>
-        </QueryClientProvider>
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <ErrorBoundary>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <SafeAreaProvider>
+          <QueryClientProvider client={queryClient}>
+            <StartupHealthCheck />
+            <GlobalErrorHandlers />
+            <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+            <AuthGate>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: tokens.bg },
+                }}
+              />
+            </AuthGate>
+          </QueryClientProvider>
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    </ErrorBoundary>
   );
+}
+
+/** Root-level health check: emits structured log confirming app initialised. */
+function StartupHealthCheck() {
+  useEffect(() => {
+    logger.info('[health] App initialised', { envValidated: true });
+  }, []);
+  return null;
+}
+
+/**
+ * Global unhandled error / promise rejection handlers — catches errors
+ * outside the React lifecycle (native module crashes, async leaks).
+ */
+function GlobalErrorHandlers() {
+  useEffect(() => {
+    const origHandler = (global as any).ErrorUtils?.getGlobalHandler?.();
+    (global as any).ErrorUtils?.setGlobalHandler?.((error: Error, isFatal?: boolean) => {
+      logger.error('[global] Unhandled error', error, { isFatal: !!isFatal });
+      if (origHandler) origHandler(error, isFatal);
+    });
+  }, []);
+  return null;
 }

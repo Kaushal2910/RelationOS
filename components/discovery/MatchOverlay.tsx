@@ -3,6 +3,7 @@ import { Animated, Dimensions, Pressable, StyleSheet, Text, View } from 'react-n
 import { Image } from 'expo-image';
 import { Heart } from 'lucide-react-native';
 import { useRouter, type Href } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import { Button } from '../ui/Button';
 import { useTheme } from '../../theme/useTheme';
 import { useDiscoveryStore } from '../../stores/discovery';
@@ -36,6 +37,9 @@ export function MatchOverlay() {
 
   useEffect(() => {
     if (!pendingMatch) return;
+
+    // Trigger match celebration haptic
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
 
     // Entrance spring
     Animated.parallel([

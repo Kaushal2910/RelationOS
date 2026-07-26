@@ -91,6 +91,8 @@ export interface CoupleRow {
   paired_at: string | null;
   created_at: string;
   updated_at: string;
+  streak_count: number;
+  last_snap_at: string | null;
 }
 
 export interface InviteCodeRow {
@@ -173,6 +175,18 @@ export interface MemoryMediaRow {
   created_at: string;
 }
 
+export interface DailySnapRow {
+  id: string;
+  couple_id: string;
+  sender_id: string;
+  media_path: string;
+  caption: string | null;
+  view_mode: 'once' | 'twice';
+  views_count: number;
+  created_at: string;
+  deleted_at: string | null;
+}
+
 export interface Database {
   public: {
     Tables: {
@@ -234,6 +248,12 @@ export interface Database {
         Row: MemoryMediaRow;
         Insert: Partial<MemoryMediaRow> & Pick<MemoryMediaRow, 'memory_id' | 'url'>;
         Update: Partial<MemoryMediaRow>;
+        Relationships: [];
+      };
+      daily_snaps: {
+        Row: DailySnapRow;
+        Insert: Partial<DailySnapRow> & Pick<DailySnapRow, 'couple_id' | 'sender_id' | 'media_path'>;
+        Update: Partial<DailySnapRow>;
         Relationships: [];
       };
     };

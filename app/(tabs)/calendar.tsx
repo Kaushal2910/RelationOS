@@ -187,9 +187,10 @@ export default function CalendarScreen() {
             items={selectedDateItems}
             onCreateItem={() => router.push('/(tabs)/calendar/create-item' as any)}
             onItemPress={(item: CalendarItem) => {
-              if (item.place_id) {
-                router.push(`/(tabs)/place-detail/${item.place_id}` as any);
-              }
+              router.push({
+                pathname: '/(tabs)/calendar/edit-item' as any,
+                params: { id: item.id },
+              });
             }}
           />
         </View>

@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { Search } from 'lucide-react-native';
 import { TextField } from '../../../components/ui/TextField';
 import { Button } from '../../../components/ui/Button';
+import { DateTimePickerField } from '../../../components/ui/DateTimePickerField';
 import { useCreateCalendarItem } from '../../../lib/queries/useCalendar';
 import { useWishlist } from '../../../lib/queries/useWishlist';
 import { usePlaces } from '../../../lib/queries/usePlaces';
@@ -17,25 +17,7 @@ import { useTheme } from '../../../theme/useTheme';
 
 const schema = z.object({
   title: z.string().min(1, 'Title is required'),
-  date: z.string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD format')
-    .refine((val) => {
-      const parsed = new Date(val);
-      if (isNaN(parsed.getTime())) return false;
-      // Validate real calendar days
-      const [year, month, day] = val.split('-').map(Number);
-      return (
-        parsed.getFullYear() === year &&
-        parsed.getMonth() + 1 === month &&
-        parsed.getDate() === day
-      );
-    }, 'Invalid calendar date'),
-  time: z.string()
-    .regex(/^\d{2}:\d{2}$/, 'Use HH:MM format')
-    .refine((val) => {
-      const [hours, minutes] = val.split(':').map(Number);
-      return hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59;
-    }, 'Invalid time (must be 00:00 - 23:59)'),
+  starts_at: z.date(),
   type: z.enum(['date', 'anniversary', 'birthday', 'trip', 'movie_night', 'reservation', 'event', 'other']),
   place_id: z.string().nullable(),
   notes: z.string().nullable(),
@@ -58,6 +40,7 @@ export default function CreateCalendarItemScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { tokens } = useTheme();
+  const { place_id } = useLocalSearchParams<{ place_id?: string }>();
   const userId = useSessionStore((s) => s.session?.user.id);
   const { data: profile } = useProfile(userId);
   const coupleId = profile?.couple_id ?? undefined;
@@ -65,31 +48,32 @@ export default function CreateCalendarItemScreen() {
   const { data: wishlist } = useWishlist(coupleId);
   const { mutate: createItem, isPending } = useCreateCalendarItem(coupleId);
 
-  const todayStr = new Date().toISOString().split('T')[0];
-  const timeStr = new Date().toTimeString().slice(0, 5);
-
-  const { control, handleSubmit, formState: { errors } } = useForm<FormValues>({
+  const { control, handleSubmit, setValue, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       title: '',
-      date: todayStr,
-      time: timeStr,
+      starts_at: new Date(),
       type: 'date',
-      place_id: null,
+      place_id: place_id || null,
       notes: '',
     },
   });
 
+  // Watch place_id from search params and update form value if it loads after mount
+  useEffect(() => {
+    if (place_id) {
+      setValue('place_id', place_id);
+    }
+  }, [place_id, setValue]);
+
   const onSubmit = (values: FormValues) => {
     if (!userId || !coupleId) return;
-
-    const startsAt = new Date(`${values.date}T${values.time}:00`).toISOString();
 
     createItem(
       {
         title: values.title,
         type: values.type,
-        starts_at: startsAt,
+        starts_at: values.starts_at.toISOString(),
         ends_at: null,
         place_id: values.place_id,
         notes: values.notes || null,
@@ -160,20 +144,23 @@ export default function CreateCalendarItemScreen() {
           )}
         />
 
-        {/* Date and time fields inline */}
+        {/* Date and time fields inline using native pickers */}
         <View className="flex-row gap-base">
           <View className="flex-1">
             <Controller
               control={control}
-              name="date"
-              render={({ field: { onChange, onBlur, value } }) => (
-                <TextField
+              name="starts_at"
+              render={({ field: { onChange, value } }) => (
+                <DateTimePickerField
                   label="Date"
-                  placeholder="YYYY-MM-DD"
+                  mode="date"
                   value={value}
-                  onChangeText={onChange}
-                  onBlur={onBlur}
-                  error={errors.date?.message}
+                  onChange={(date) => {
+                    const newDate = new Date(value);
+                    newDate.setFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+                    onChange(newDate);
+                  }}
+                  error={errors.starts_at?.message}
                 />
               )}
             />
@@ -181,15 +168,18 @@ export default function CreateCalendarItemScreen() {
           <View className="flex-1">
             <Controller
               control={control}
-              name="time"
-              render={({ field: { onChange, onBlur, value } }) => (
-                <TextField
+              name="starts_at"
+              render={({ field: { onChange, value } }) => (
+                <DateTimePickerField
                   label="Time"
-                  placeholder="HH:MM"
+                  mode="time"
                   value={value}
-                  onChangeText={onChange}
-                  onBlur={onBlur}
-                  error={errors.time?.message}
+                  onChange={(time) => {
+                    const newDate = new Date(value);
+                    newDate.setHours(time.getHours(), time.getMinutes(), 0, 0);
+                    onChange(newDate);
+                  }}
+                  error={errors.starts_at?.message}
                 />
               )}
             />
@@ -197,7 +187,7 @@ export default function CreateCalendarItemScreen() {
         </View>
 
         {/* Wishlist place select with Search */}
-        <View className="mb-base">
+        <View className="mb-base mt-sm">
           <Text className="mb-xs font-inter-medium text-label text-text-muted">Link a Saved Spot</Text>
 
           <Controller
@@ -205,11 +195,19 @@ export default function CreateCalendarItemScreen() {
             name="place_id"
             render={({ field: { onChange, value } }) => {
               const [searchQuery, setSearchQuery] = useState('');
+              const { data: allPlaces } = usePlaces();
 
-              // Filter wishlist spots & all active places
-              const filteredWishlist = (wishlist || []).filter(item =>
-                item.place?.name.toLowerCase().includes(searchQuery.toLowerCase())
-              );
+              const displayedPlaces = useMemo(() => {
+                if (!searchQuery.trim()) {
+                  // If query is empty, show mutually liked/wishlisted items
+                  return (wishlist || []).map(item => item.place).filter((p): p is NonNullable<typeof p> => !!p);
+                }
+                // Otherwise, search from all active spots in the database
+                return (allPlaces || []).filter(place =>
+                  place.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                  place.city.toLowerCase().includes(searchQuery.toLowerCase())
+                );
+              }, [searchQuery, wishlist, allPlaces]);
 
               return (
                 <View className="space-y-sm">
@@ -235,20 +233,19 @@ export default function CreateCalendarItemScreen() {
                         None
                       </Text>
                     </Pressable>
-                    {filteredWishlist.map((item) => {
-                      if (!item.place) return null;
-                      const active = value === item.place.id;
+                    {displayedPlaces.map((place) => {
+                      const active = value === place.id;
                       return (
                         <Pressable
-                          key={item.place.id}
-                          onPress={() => onChange(item.place!.id)}
+                          key={place.id}
+                          onPress={() => onChange(place.id)}
                           className={[
                             'px-sm py-xs rounded border',
                             active ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
                           ].join(' ')}
                         >
                           <Text className={active ? 'text-primary font-inter-semibold text-caption' : 'text-text-muted font-inter text-caption'}>
-                            {item.place.name}
+                            {place.name}
                           </Text>
                         </Pressable>
                       );

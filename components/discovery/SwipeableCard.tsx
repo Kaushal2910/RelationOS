@@ -7,6 +7,7 @@ import Animated, {
   withTiming,
   runOnJS,
 } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
 import { useTheme } from '../../theme/useTheme';
 import type { Place } from '../../types/place';
 import { PlaceCardBody } from './PlaceCard';
@@ -15,6 +16,14 @@ const SWIPE_THRESHOLD = 120; // px — commit swipe
 const ROTATION_DIVISOR = 15; // px per degree
 const FLY_OUT_DURATION = 300; // ms
 const SPRING_BACK_CONFIG = { damping: 20, stiffness: 300 };
+
+const triggerSelectionHaptic = () => {
+  Haptics.selectionAsync().catch(() => {});
+};
+
+const triggerSuccessHaptic = () => {
+  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+};
 
 /** Worklet-safe opacity clamp: 0 at 20px drag, 1 at 100px. */
 function stampOpacity(x: number, direction: 'like' | 'pass') {
@@ -47,6 +56,8 @@ export function SwipeableCard({ place, onSwipe, onInfoPress }: SwipeableCardProp
   // Rotation derived from translateX on the worklet thread.
   const rotation = useSharedValue(0);
 
+  const hasTicked = useSharedValue(false);
+
   const panGesture = Gesture.Pan()
     .activateAfterLongPress(0) // respond immediately — no delay
     .onUpdate(({ translationX, translationY }) => {
@@ -54,9 +65,18 @@ export function SwipeableCard({ place, onSwipe, onInfoPress }: SwipeableCardProp
       translateX.value = translationX;
       translateY.value = translationY;
       rotation.value = translationX / ROTATION_DIVISOR;
+
+      const absX = Math.abs(translationX);
+      if (absX > SWIPE_THRESHOLD && !hasTicked.value) {
+        hasTicked.value = true;
+        runOnJS(triggerSelectionHaptic)();
+      } else if (absX <= SWIPE_THRESHOLD && hasTicked.value) {
+        hasTicked.value = false;
+      }
     })
     .onEnd(({ translationX }) => {
       'worklet';
+      hasTicked.value = false;
       const absX = Math.abs(translationX);
       if (absX > SWIPE_THRESHOLD) {
         // Commit: fly the card off-screen in the swipe direction.
@@ -68,6 +88,7 @@ export function SwipeableCard({ place, onSwipe, onInfoPress }: SwipeableCardProp
         });
         rotation.value = withTiming(translationX > 0 ? 30 : -30, { duration: FLY_OUT_DURATION });
 
+        runOnJS(triggerSuccessHaptic)();
         const decision = translationX > 0 ? 'like' : 'pass';
         runOnJS(onSwipe)(decision);
       } else {

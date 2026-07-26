@@ -1,20 +1,24 @@
 import { useState, useMemo, useEffect } from 'react';
-import { View, Text, Pressable, ScrollView, ActivityIndicator, Image, Alert } from 'react-native';
+import { View, Text, Pressable, ScrollView, ActivityIndicator, Image, Alert, Modal } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Heart, Calendar, Camera, User, Flame, Compass, ArrowRight, Star, Coffee, Sparkles } from 'lucide-react-native';
+import { Heart, Calendar, Camera, User, Flame, Compass, ArrowRight, Star, Coffee, Sparkles, Eye, ClipboardList } from 'lucide-react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../theme/useTheme';
 import { useSessionStore } from '../../stores/session';
 import { useProfile, useCouple, usePartnerProfile } from '../../lib/queries/useProfile';
-import { useNextCalendarItem } from '../../lib/queries/useCalendar';
+import { useNextCalendarItem, useCalendarMonth, useUnloggedPastCalendarItem } from '../../lib/queries/useCalendar';
 import { useLatestMemory, useRecentMemories } from '../../lib/queries/useMemories';
+import { useActiveSnaps, useViewDailySnap, DailySnapWithUrl } from '../../lib/queries/useDailySnaps';
 import { getSignedMemoryUrl } from '../../lib/storage';
-import { differenceInDays, parseISO, format } from 'date-fns';
+import { differenceInDays, parseISO, format, subDays } from 'date-fns';
+import { logger } from '../../lib/logger';
 
 /**
  * Stitch-inspired Home/Dashboard Screen.
  * Implements greeting header, randomized uneven collage, upcoming date card,
  * latest memory card (with wrapped text), and enriched bento-grid stats.
+ * Daily Check-in opens the native camera for Daily Snaps (View Once/Twice).
  */
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
@@ -30,6 +34,14 @@ export default function DashboardScreen() {
   const { data: partner, isLoading: isLoadingPartner } = usePartnerProfile(userId, coupleId ?? undefined);
   const { data: nextDate, isLoading: isLoadingNextDate } = useNextCalendarItem(coupleId ?? undefined);
   const { data: latestMemory, isLoading: isLoadingLatestMemory } = useLatestMemory(coupleId ?? undefined);
+  const { data: unloggedPastDate } = useUnloggedPastCalendarItem(coupleId ?? undefined);
+
+  // Daily Snaps queries
+  const { data: activeSnaps, isLoading: isLoadingSnaps } = useActiveSnaps(coupleId ?? undefined, userId);
+  const { mutate: viewSnap } = useViewDailySnap(coupleId ?? undefined);
+
+  // State for showing the full screen snap viewer
+  const [viewingSnap, setViewingSnap] = useState<DailySnapWithUrl | null>(null);
 
   // Fetch recent memories to build the collage
   const { data: recentMemories } = useRecentMemories(coupleId ?? undefined, 5);
@@ -37,12 +49,24 @@ export default function DashboardScreen() {
   const [memoryUrl, setMemoryUrl] = useState<string | null>(null);
   const [collageUrls, setCollageUrls] = useState<string[]>([]);
 
+  // Find partner's unread snap
+  const partnerSnap = useMemo(() => {
+    if (!activeSnaps || !userId) return null;
+    return activeSnaps.find(s => s.sender_id !== userId);
+  }, [activeSnaps, userId]);
+
+  // Find own active snap
+  const mySnap = useMemo(() => {
+    if (!activeSnaps || !userId) return null;
+    return activeSnaps.find(s => s.sender_id === userId);
+  }, [activeSnaps, userId]);
+
   // Fetch signed URL for private memory media
   useEffect(() => {
     if (latestMemory?.media?.[0]?.url) {
       getSignedMemoryUrl(latestMemory.media[0].url)
         .then(setMemoryUrl)
-        .catch((err) => console.error('[Dashboard] Failed to sign memory URL:', err));
+        .catch((err) => logger.error('[Dashboard] Failed to sign memory URL', err));
     } else {
       setMemoryUrl(null);
     }
@@ -62,7 +86,7 @@ export default function DashboardScreen() {
             const shuffled = [...urls].sort(() => 0.5 - Math.random()).slice(0, 5);
             setCollageUrls(shuffled);
           })
-          .catch((err) => console.error('[Dashboard] Failed to sign collage URLs:', err));
+          .catch((err) => logger.error('[Dashboard] Failed to sign collage URLs', err));
       } else {
         setCollageUrls([]);
       }
@@ -71,28 +95,73 @@ export default function DashboardScreen() {
 
   // Streak Calculation
   const streak = useMemo(() => {
-    if (!couple?.paired_at) return 0;
+    if (!couple?.last_snap_at) return 0;
     try {
-      const days = differenceInDays(new Date(), parseISO(couple.paired_at));
-      return Math.max(1, days + 1);
+      const days = differenceInDays(new Date(), parseISO(couple.last_snap_at));
+      return days <= 1 ? (couple.streak_count || 0) : 0;
     } catch {
-      return 1;
+      return 0;
     }
-  }, [couple?.paired_at]);
+  }, [couple?.last_snap_at, couple?.streak_count]);
 
   const handleStreakPress = () => {
     if (!coupleId) {
       Alert.alert('Solo Mode', 'Pair with a partner to start tracking your relationship streak!');
     } else {
-      Alert.alert('Flame Streak 🔥', `You and your partner have been paired for ${streak} consecutive ${streak === 1 ? 'day' : 'days'}. Keep sharing date spots together!`);
+      Alert.alert('Flame Streak 🔥', `You and your partner have shared snaps for ${streak} consecutive ${streak === 1 ? 'day' : 'days'}. Keep sharing daily snaps to maintain your streak!`);
     }
   };
 
-  const handleCheckinPress = () => {
-    Alert.alert('Daily Check-in ✨', "How is the spark today? Shared daily check-ins will be configurable in V2!");
+  const handleCheckinPress = async () => {
+    if (!coupleId) {
+      Alert.alert('Solo Mode', 'Pair with a partner to send Daily Snaps!');
+      return;
+    }
+
+    if (partnerSnap) {
+      // Reveal the partner's snap
+      setViewingSnap(partnerSnap);
+      // Increment views count in backend
+      viewSnap({
+        id: partnerSnap.id,
+        currentViews: partnerSnap.views_count,
+        limit: partnerSnap.view_mode === 'once' ? 1 : 2,
+      });
+      return;
+    }
+
+    if (mySnap) {
+      Alert.alert('Snap Sent! 📸', 'You already shared your daily snap. Wait for your partner to view it or send their own!');
+      return;
+    }
+
+    // Launch camera for a new snap
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permission Denied', 'Camera access is required to take Daily Snaps.');
+      return;
+    }
+
+    try {
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [4, 5],
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets?.[0]?.uri) {
+        router.push({
+          pathname: '/(tabs)/calendar/snap-preview' as any,
+          params: { uri: result.assets[0].uri },
+        });
+      }
+    } catch (err: any) {
+      Alert.alert('Error launching camera', err.message || 'Unknown error occurred.');
+    }
   };
 
-  const isLoading = isLoadingProfile || isLoadingCouple || isLoadingPartner || isLoadingNextDate || isLoadingLatestMemory;
+  const isLoading = isLoadingProfile || isLoadingCouple || isLoadingPartner || isLoadingNextDate || isLoadingLatestMemory || isLoadingSnaps;
 
   if (profileErr) {
     return (
@@ -107,6 +176,33 @@ export default function DashboardScreen() {
 
   return (
     <View className="flex-1 bg-bg">
+      {/* Modal for viewing snap */}
+      <Modal visible={!!viewingSnap} transparent animationType="fade">
+        <View className="flex-1 bg-black justify-center items-center p-base">
+          {viewingSnap?.signedUrl ? (
+            <View className="w-full aspect-[4/5] rounded-2xl overflow-hidden relative">
+              <Image source={{ uri: viewingSnap.signedUrl }} className="w-full h-full" style={{ resizeMode: 'cover' }} />
+              {viewingSnap.caption && (
+                <View className="absolute bottom-base left-base right-base bg-black/60 p-base rounded-xl">
+                  <Text className="text-white text-center font-inter italic">
+                    "{viewingSnap.caption}"
+                  </Text>
+                </View>
+              )}
+            </View>
+          ) : (
+            <ActivityIndicator size="large" color="#ffffff" />
+          )}
+
+          <Pressable
+            onPress={() => setViewingSnap(null)}
+            className="mt-xl px-xl py-md rounded-full bg-white/20 border border-white/20 active:opacity-80"
+          >
+            <Text className="font-inter-semibold text-body text-white">Close Snap</Text>
+          </Pressable>
+        </View>
+      </Modal>
+
       {isLoading ? (
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator size="large" color={tokens.primary} />
@@ -172,6 +268,37 @@ export default function DashboardScreen() {
                 })}
               </View>
             </View>
+          )}
+
+          {/* Past Date Memory Bridge Prompt */}
+          {unloggedPastDate && (
+            <Pressable
+              onPress={() => {
+                const dateStr = unloggedPastDate.starts_at.split('T')[0];
+                router.push({
+                  pathname: '/(tabs)/memory/log' as any,
+                  params: {
+                    date: dateStr,
+                    place_id: unloggedPastDate.place_id || '',
+                    title: unloggedPastDate.title,
+                  },
+                });
+              }}
+              className="mb-lg bg-secondary-soft rounded-2xl p-base border border-secondary/20 flex-row items-center gap-base shadow-sm active:scale-[0.98] transition-transform duration-200"
+            >
+              <View className="h-12 w-12 bg-white rounded-full items-center justify-center shadow-sm">
+                <ClipboardList size={22} color={tokens.secondary} />
+              </View>
+              <View className="flex-1">
+                <Text className="font-inter-bold text-overline text-secondary uppercase mb-xxs">Log Your Date</Text>
+                <Text className="font-inter-semibold text-body text-text" numberOfLines={1}>
+                  How was your date at {unloggedPastDate.title}?
+                </Text>
+                <Text className="font-inter text-caption text-text-muted mt-xxs">
+                  Tap to save it as a beautiful memory.
+                </Text>
+              </View>
+            </Pressable>
           )}
 
           {/* Upcoming Date Card */}
@@ -330,16 +457,39 @@ export default function DashboardScreen() {
             {/* Quick Action Card */}
             <Pressable
               onPress={handleCheckinPress}
-              className="flex-1 bg-surface border border-border rounded-2xl p-base aspect-square justify-between shadow-sm active:scale-[0.98] transition-transform duration-200"
+              className={[
+                'flex-1 border rounded-2xl p-base aspect-square justify-between shadow-sm active:scale-[0.98] transition-transform duration-200',
+                partnerSnap
+                  ? 'bg-primary-soft border-primary animate-pulse'
+                  : mySnap
+                  ? 'bg-surface-alt border-border opacity-80'
+                  : 'bg-surface border-border',
+              ].join(' ')}
             >
-              <View className="h-10 w-10 rounded-full bg-secondary-soft items-center justify-center shadow-sm">
-                <Sparkles size={20} color={tokens.secondary} />
+              <View className={[
+                'h-10 w-10 rounded-full items-center justify-center shadow-sm',
+                partnerSnap ? 'bg-primary' : 'bg-secondary-soft',
+              ].join(' ')}>
+                <Sparkles size={20} color={partnerSnap ? '#ffffff' : tokens.secondary} />
               </View>
               <View>
-                <Text className="font-inter-bold text-body-strong text-text mb-xxs">Daily Check-in</Text>
-                <Text className="font-inter text-caption text-text-subtle mb-xs">Spark: 100% Active</Text>
+                <Text className="font-inter-bold text-body-strong text-text mb-xxs">
+                  {partnerSnap ? 'Unread Snap! 📸' : mySnap ? 'Snap Shared' : 'Daily Snap'}
+                </Text>
+                <Text className="font-inter text-caption text-text-subtle mb-xs">
+                  {partnerSnap
+                    ? 'Tap to reveal moment'
+                    : mySnap
+                    ? 'Sent to partner'
+                    : 'Share a quick moment'}
+                </Text>
                 <View className="h-1.5 w-full bg-secondary-soft/80 rounded-full overflow-hidden border border-border/40">
-                  <View className="h-full w-full bg-secondary rounded-full" />
+                  <View
+                    className={[
+                      'h-full rounded-full',
+                      partnerSnap || mySnap ? 'w-full bg-primary' : 'w-0',
+                    ].join(' ')}
+                  />
                 </View>
               </View>
             </Pressable>
