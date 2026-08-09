@@ -41,7 +41,12 @@ export default function DiscoverScreen() {
           filter: `couple_id=eq.${coupleId}`,
         },
         (payload) => {
-          const placeId = (payload.new as { place_id: string }).place_id;
+          // Personal like rows (couple_id null, migration 0015) are not
+          // matches — only celebrate genuine mutual matches.
+          const newRow = payload.new as { place_id: string; couple_id: string | null };
+          if (!newRow.couple_id) return;
+
+          const placeId = newRow.place_id;
           supabase
             .from('places')
             .select('*')

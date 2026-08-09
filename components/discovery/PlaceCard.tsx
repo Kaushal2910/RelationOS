@@ -72,7 +72,7 @@ export function PlaceCardBody({ place, onInfoPress }: { place: Place; onInfoPres
       {onInfoPress && (
         <Pressable
           onPress={onInfoPress}
-          className="absolute right-lg top-lg h-10 w-10 items-center justify-center rounded-full bg-white/20"
+          className="absolute right-lg top-lg h-11 w-11 items-center justify-center rounded-full bg-white/20"
           accessibilityRole="button"
           accessibilityLabel="More info"
         >

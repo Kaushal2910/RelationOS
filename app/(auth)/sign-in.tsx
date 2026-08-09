@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useForm, Controller } from 'react-hook-form';
@@ -86,6 +86,15 @@ export default function SignInScreen() {
             {formError}
           </Text>
         ) : null}
+
+        <Pressable
+          onPress={() => router.push('/(auth)/forgot-password' as never)}
+          accessibilityRole="button"
+          accessibilityLabel="Forgot password"
+          className="mb-base min-h-[44px] items-end justify-center"
+        >
+          <Text className="font-inter-medium text-caption text-primary">Forgot password?</Text>
+        </Pressable>
 
         <Button label="Sign in" onPress={handleSubmit(onSubmit)} loading={submitting} />
 

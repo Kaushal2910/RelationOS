@@ -1,10 +1,11 @@
-import { useCallback, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { X, Heart } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, withSpring, useSharedValue } from 'react-native-reanimated';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { SwipeableCard } from './SwipeableCard';
+import { SwipeableCard, type SwipeableCardHandle } from './SwipeableCard';
 import { PlaceCardBody } from './PlaceCard';
 import { PlaceCardSkeleton } from '../ui/Skeleton';
 import { EmptyState } from '../ui/EmptyState';
@@ -42,6 +43,9 @@ export function DeckStack() {
   // Index into the deck array. Loops back to 0 when exhausted so the
   // small seed deck (5 places) cycles for testing.
   const [currentIndex, setCurrentIndex] = useState(0);
+  // Handle for the active card so the accessible Like/Pass buttons can drive
+  // the same fly-out animation as the drag gesture.
+  const activeCardRef = useRef<SwipeableCardHandle>(null);
   // Swipe counter — bumps on every swipe so the active card remounts fresh
   // (its shared translate value resets to 0). Without this, when the deck
   // cycles back to a place we already saw, React reuses the component and
@@ -54,8 +58,9 @@ export function DeckStack() {
   const { height: screenHeight, width: screenWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
-  // Deduct Top Inset + Header (56px) + Tabs (49px) + bottom/top padding (48px)
-  const maxAvailableHeight = screenHeight - insets.top - insets.bottom - 153;
+  // Deduct Top Inset + Header (56px) + Tabs (49px) + Like/Pass row (≈72px)
+  // + bottom/top padding (48px)
+  const maxAvailableHeight = screenHeight - insets.top - insets.bottom - 225;
   const maxAvailableWidth = screenWidth - 32; // px-base on each side
 
   let cardHeight = maxAvailableWidth * (4 / 3);
@@ -198,11 +203,42 @@ export function DeckStack() {
         <Animated.View style={[styles.activeCard, { zIndex: 30 }]}>
           <SwipeableCard
             key={`${active.id}-${swipeCount}`}
+            ref={activeCardRef}
             place={active}
             onSwipe={handleSwipe}
             onInfoPress={() => router.push(`/(tabs)/place-detail/${active.id}` as never)}
           />
         </Animated.View>
+      </View>
+
+      {/* Accessible Like/Pass buttons — gesture isn't the only input path (a11y) */}
+      <View
+        className="flex-row items-center justify-center"
+        style={{ gap: 28, marginTop: 18 }}
+      >
+        <Pressable
+          onPress={() => activeCardRef.current?.swipe('pass')}
+          accessibilityRole="button"
+          accessibilityLabel="Pass — not interested"
+          className="h-14 w-14 items-center justify-center rounded-full border-2 border-border bg-surface active:scale-90"
+        >
+          <X size={26} color={tokens.pass} />
+        </Pressable>
+        <Pressable
+          onPress={() => activeCardRef.current?.swipe('like')}
+          accessibilityRole="button"
+          accessibilityLabel="Like — save to wishlist"
+          className="h-14 w-14 items-center justify-center rounded-full bg-like active:scale-90"
+          style={{
+            shadowColor: tokens.like,
+            shadowOpacity: 0.35,
+            shadowRadius: 10,
+            shadowOffset: { width: 0, height: 2 },
+            elevation: 4,
+          }}
+        >
+          <Heart size={26} color="#FFFFFF" fill="#FFFFFF" />
+        </Pressable>
       </View>
     </View>
   );

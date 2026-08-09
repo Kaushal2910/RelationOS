@@ -9,10 +9,13 @@ import { Button } from '../../components/ui/Button';
 import { useTheme } from '../../theme/useTheme';
 import { useSessionStore } from '../../stores/session';
 import { profileKeys } from '../../lib/queries/useProfile';
+import { usePairSummaryStore } from '../../stores/pairSummary';
 import { supabase } from '../../lib/supabase';
+import { logger } from '../../lib/logger';
 import {
   generateInviteCode,
   redeemInviteCode,
+  mergeSoloData,
   skipPairing,
   pairingErrorMessage,
 } from '../../lib/pairing';
@@ -39,6 +42,19 @@ export default function PairingScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const refreshProfile = () => qc.invalidateQueries({ queryKey: profileKeys.me(userId) });
+  const showPairSummary = usePairSummaryStore((s) => s.show);
+
+  // Adopt this user's solo data into the couple and celebrate common likes
+  // with ONE summary popup (0015). Best-effort: pairing itself already
+  // succeeded, so a merge hiccup shouldn't block the redirect.
+  const mergeAndCelebrate = async () => {
+    try {
+      const common = await mergeSoloData();
+      if (common > 0) showPairSummary(common);
+    } catch (e) {
+      logger.error('[pairing] solo merge failed', e);
+    }
+  };
 
   // Mint a code the first time the user lands on the "invite" segment.
   // ponytail: if the app is killed mid-wait the code is lost and a new one is
@@ -56,8 +72,10 @@ export default function PairingScreen() {
       .finally(() => setBusy(false));
   }, [mode, code, busy, userId]);
 
-  // Live "partner joined": when the couple row flips to active, refresh the
-  // profile → its couple_id is now set → the root guard sends us to the tabs.
+  // Live "partner joined": when the couple row flips to active, merge this
+  // user's solo data into the couple, then refresh the profile → its
+  // couple_id is now set → the root guard sends us to the tabs (where the
+  // PairSummaryOverlay shows if common likes were found).
   useEffect(() => {
     if (!coupleId) return;
     const channel = supabase
@@ -65,7 +83,10 @@ export default function PairingScreen() {
       .on(
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'couples', filter: `id=eq.${coupleId}` },
-        () => refreshProfile()
+        async () => {
+          await mergeAndCelebrate();
+          refreshProfile();
+        }
       )
       .subscribe();
     return () => {
@@ -88,6 +109,7 @@ export default function PairingScreen() {
     setBusy(true);
     try {
       await redeemInviteCode(clean);
+      await mergeAndCelebrate();
       await refreshProfile(); // guard → tabs
     } catch (e) {
       setError(pairingErrorMessage(e));

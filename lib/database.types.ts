@@ -128,7 +128,10 @@ export type CalendarType =
 
 export interface WishlistRow {
   id: string;
-  couple_id: string;
+  /** Null for personal like rows (solo or per-user); set for couple matches. */
+  couple_id: string | null;
+  /** The swiper for personal rows; null for legacy couple-match rows. */
+  created_by: string | null;
   place_id: string;
   status: ItemStatus;
   both_liked_at: string;
@@ -137,7 +140,8 @@ export interface WishlistRow {
 
 export interface CalendarItemRow {
   id: string;
-  couple_id: string;
+  /** Null when created solo (private via created_by); set when shared. */
+  couple_id: string | null;
   place_id: string | null;
   created_by: string;
   title: string;
@@ -153,7 +157,8 @@ export interface CalendarItemRow {
 
 export interface MemoryRow {
   id: string;
-  couple_id: string;
+  /** Null = private memory (visible to creator only until explicitly shared). */
+  couple_id: string | null;
   calendar_item_id: string | null;
   place_id: string | null;
   created_by: string;
@@ -275,6 +280,24 @@ export interface Database {
           p_price_level?: number;
         };
         Returns: PlaceRow[];
+      };
+      get_wishlist_for_user: {
+        Args: { p_user_id: string };
+        Returns: {
+          id: string;
+          place_id: string;
+          both_liked: boolean;
+          liked_at: string;
+          place: PlaceRow;
+        }[];
+      };
+      expire_old_wishlist: {
+        Args: Record<string, never>;
+        Returns: number;
+      };
+      merge_solo_data_on_pair: {
+        Args: Record<string, never>;
+        Returns: number;
       };
     };
     Enums: {

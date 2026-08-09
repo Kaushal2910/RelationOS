@@ -1,17 +1,132 @@
 import { useEffect, useState } from 'react';
-import { View, Text, ScrollView, Image } from 'react-native';
+import { View, Text, ScrollView, Image, Alert, ActivityIndicator, Pressable } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useMemoryById } from '../../../lib/queries/useMemories';
-import { getSignedMemoryUrls } from '../../../lib/storage';
+import { useQueryClient } from '@tanstack/react-query';
+import * as ImagePicker from 'expo-image-picker';
+import { ArrowLeft, Lock, Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { useMemoryById, useUpdateMemory, useDeleteMemory, memoryKeys } from '../../../lib/queries/useMemories';
+import { usePartnerProfile } from '../../../lib/queries/useProfile';
+import { useDataScope } from '../../../lib/dataScope';
+import { getSignedMemoryUrls, uploadMemoryPhoto, deleteMemoryPhoto } from '../../../lib/storage';
 import { Button } from '../../../components/ui/Button';
+import { useTheme } from '../../../theme/useTheme';
+import { supabase } from '../../../lib/supabase';
 
 export default function MemoryDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { tokens } = useTheme();
+  const scope = useDataScope();
+  const queryClient = useQueryClient();
   const { data: memory, isLoading } = useMemoryById(id);
+  const { mutate: updateMemory, isPending: isSharing } = useUpdateMemory(scope);
+  const { mutate: deleteMemory } = useDeleteMemory(scope);
+  const { data: partner } = usePartnerProfile(scope.userId, scope.coupleId);
   const [urls, setUrls] = useState<Map<string, string>>(new Map());
+  const [addingPhotos, setAddingPhotos] = useState(false);
+
+  // A memory is private when it has no couple_id. Only its creator sees the
+  // share control (RLS hides private rows from the partner entirely).
+  const isPrivate = !!memory && !memory.couple_id && memory.created_by === scope.userId;
+  const canShare = isPrivate && !!scope.coupleId;
+
+  const handleShare = () => {
+    if (!memory || !scope.coupleId) return;
+    Alert.alert(
+      'Share this memory?',
+      `${partner?.display_name ?? 'Your partner'} will be able to see this memory and its photos.`,
+      [
+        { text: 'Keep Private', style: 'cancel' },
+        {
+          text: 'Share',
+          onPress: () =>
+            updateMemory(
+              { id: memory.id, updates: { couple_id: scope.coupleId } },
+              {
+                onError: (err) => Alert.alert('Could not share memory', err.message),
+              }
+            ),
+        },
+      ]
+    );
+  };
+
+  const handleAddPhotos = async () => {
+    if (!memory) return;
+    const remaining = 9 - memory.media.length;
+    if (remaining <= 0) {
+      Alert.alert('Photo limit reached', 'A memory can hold up to 9 photos.');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      selectionLimit: remaining,
+      quality: 0.8,
+    });
+    if (result.canceled || !result.assets?.length) return;
+
+    const ownerId = scope.coupleId ?? scope.userId;
+    if (!ownerId) {
+      Alert.alert('Not signed in', 'Please sign in again to add photos.');
+      return;
+    }
+    setAddingPhotos(true);
+    try {
+      const startPos = memory.media.length;
+      for (let i = 0; i < result.assets.length; i++) {
+        const asset = result.assets[i];
+        const name = asset.uri.split('/').pop() || `photo_${Date.now()}.jpg`;
+        const path = await uploadMemoryPhoto(ownerId, memory.id, {
+          uri: asset.uri,
+          name,
+          type: 'image/jpeg',
+        });
+        const { error } = await (supabase as any).from('memory_media').insert({
+          memory_id: memory.id,
+          url: path,
+          type: 'photo',
+          position: startPos + i,
+        });
+        if (error) throw error;
+      }
+      queryClient.invalidateQueries({ queryKey: memoryKeys.byId(memory.id) });
+    } catch (err: any) {
+      Alert.alert('Could not add photos', err?.message || 'Something went wrong.');
+    } finally {
+      setAddingPhotos(false);
+    }
+  };
+
+  const handleDelete = () => {
+    if (!memory) return;
+    Alert.alert('Delete memory?', 'This memory and its photos will be removed permanently.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          deleteMemory(memory.id, {
+            onSuccess: () => {
+              // Best-effort cleanup: media rows + storage files. Orphaned
+              // storage files are harmless, so failures here are swallowed.
+              (supabase as any)
+                .from('memory_media')
+                .delete()
+                .eq('memory_id', memory.id)
+                .then(() => {})
+                .catch(() => {});
+              memory.media.forEach((m) => deleteMemoryPhoto(m.url).catch(() => {}));
+              router.back();
+            },
+            onError: (err) => Alert.alert('Could not delete memory', err.message),
+          });
+        },
+      },
+    ]);
+  };
 
   useEffect(() => {
     if (memory?.media && memory.media.length > 0) {
@@ -20,7 +135,11 @@ export default function MemoryDetailScreen() {
   }, [memory]);
 
   if (isLoading) {
-    return <View className="flex-1 bg-bg" />;
+    return (
+      <View className="flex-1 bg-bg items-center justify-center">
+        <ActivityIndicator size="large" color={tokens.primary} />
+      </View>
+    );
   }
 
   if (!memory) {
@@ -33,43 +152,116 @@ export default function MemoryDetailScreen() {
   }
 
   return (
-    <ScrollView
-      className="flex-1 bg-bg"
-      contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
-    >
-      {/* Photo carousel/header */}
-      <View className="h-64 bg-surface-variant flex-row">
-        {memory.media.map((m) => {
-          const signedUrl = urls.get(m.url);
-          if (!signedUrl) return null;
-          return (
-            <Image
-              key={m.id}
-              source={{ uri: signedUrl }}
-              className="flex-1 h-full"
-              resizeMode="cover"
-            />
-          );
-        })}
-        {memory.media.length === 0 && (
-          <View className="flex-1 h-full items-center justify-center bg-surface-alt">
-            <Text className="font-sans text-caption text-text-subtle">No Photos</Text>
-          </View>
-        )}
-      </View>
+    <View className="flex-1 bg-bg">
+      <ScrollView
+        className="flex-1 bg-bg"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+      >
+        {/* Photo carousel/header */}
+        <View className="h-64 bg-surface-variant flex-row">
+          {memory.media.map((m) => {
+            const signedUrl = urls.get(m.url);
+            if (!signedUrl) return null;
+            return (
+              <Image
+                key={m.id}
+                source={{ uri: signedUrl }}
+                className="flex-1 h-full"
+                resizeMode="cover"
+              />
+            );
+          })}
+          {memory.media.length === 0 && (
+            <View className="flex-1 h-full items-center justify-center bg-surface-alt">
+              <Text className="font-sans text-caption text-text-subtle">No Photos</Text>
+            </View>
+          )}
+        </View>
 
-      <View className="p-base">
-        <Text className="font-inter-semibold text-caption text-primary uppercase tracking-wider">
-          {memory.memory_date}
-        </Text>
-        <Text className="font-inter-bold text-h1 text-text mt-xs">{memory.title || 'Date Memory'}</Text>
-        {memory.place && (
-          <View className="mt-sm self-start px-sm py-xs bg-surface-alt border border-border rounded-pill">
-            <Text className="font-inter-medium text-caption text-text-muted">{memory.place.name}</Text>
+        <View className="p-base">
+          <Text className="font-inter-semibold text-caption text-primary uppercase tracking-wider">
+            {memory.memory_date}
+          </Text>
+          <Text className="font-inter-bold text-h1 text-text mt-xs">{memory.title || 'Date Memory'}</Text>
+
+          {/* Visibility: private memories can be shared with the partner explicitly */}
+          {isPrivate ? (
+            <View className="mt-sm flex-row items-center gap-xs self-start px-sm py-xs bg-surface-alt border border-border rounded-pill">
+              <Lock size={12} color={tokens.textMuted} />
+              <Text className="font-inter-medium text-caption text-text-muted">Private — only you</Text>
+            </View>
+          ) : memory.couple_id ? (
+            <View className="mt-sm self-start px-sm py-xs bg-secondary-soft border border-secondary/20 rounded-pill">
+              <Text className="font-inter-medium text-caption text-secondary">
+                Shared with {partner?.display_name?.split(' ')[0] ?? 'your partner'}
+              </Text>
+            </View>
+          ) : null}
+
+          {memory.place && (
+            <View className="mt-sm self-start px-sm py-xs bg-surface-alt border border-border rounded-pill">
+              <Text className="font-inter-medium text-caption text-text-muted">{memory.place.name}</Text>
+            </View>
+          )}
+          <Text className="font-sans text-body text-text mt-base leading-relaxed">{memory.note}</Text>
+
+          {canShare ? (
+            <View className="mt-lg">
+              <Button
+                label={`Share with ${partner?.display_name?.split(' ')[0] ?? 'partner'}`}
+                onPress={handleShare}
+                loading={isSharing}
+                variant="ghost"
+              />
+            </View>
+          ) : null}
+
+          {/* Edit + Add photos (edit opens the log screen in edit mode) */}
+          <View className="mt-lg flex-row gap-sm">
+            <Button
+              label="Edit Memory"
+              onPress={() =>
+                router.push({
+                  pathname: '/(tabs)/memory/log',
+                  params: { memory_id: memory.id },
+                } as never)
+              }
+              variant="ghost"
+              icon={<Pencil size={16} />}
+            />
+            <Button
+              label="Add Photos"
+              onPress={handleAddPhotos}
+              loading={addingPhotos}
+              variant="ghost"
+              icon={<Plus size={16} />}
+            />
           </View>
-        )}
-        <Text className="font-sans text-body text-text mt-base leading-relaxed">{memory.note}</Text>
+        </View>
+      </ScrollView>
+
+      {/* Floating header: back + quick actions */}
+      <View
+        className="absolute left-0 right-0 top-0 z-10 flex-row items-center justify-between px-base"
+        style={{ paddingTop: insets.top + 8 }}
+      >
+        <Pressable
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          className="h-11 w-11 items-center justify-center rounded-full bg-surface/90"
+        >
+          <ArrowLeft size={22} color={tokens.text} />
+        </Pressable>
+        <Pressable
+          onPress={handleDelete}
+          accessibilityRole="button"
+          accessibilityLabel="Delete memory"
+          className="h-11 w-11 items-center justify-center rounded-full bg-surface/90"
+        >
+          <Trash2 size={20} color={tokens.pass} />
+        </Pressable>
       </View>
-    </ScrollView>
+    </View>
   );
 }

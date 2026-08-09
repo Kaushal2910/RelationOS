@@ -9,10 +9,10 @@ import { TextField } from '../../../components/ui/TextField';
 import { Button } from '../../../components/ui/Button';
 import { DateTimePickerField } from '../../../components/ui/DateTimePickerField';
 import { useCreateCalendarItem } from '../../../lib/queries/useCalendar';
-import { useWishlist } from '../../../lib/queries/useWishlist';
+import { useWishlistForUser } from '../../../lib/queries/useWishlist';
 import { usePlaces } from '../../../lib/queries/usePlaces';
 import { useSessionStore } from '../../../stores/session';
-import { useProfile } from '../../../lib/queries/useProfile';
+import { useDataScope } from '../../../lib/dataScope';
 import { useTheme } from '../../../theme/useTheme';
 
 const schema = z.object({
@@ -42,11 +42,10 @@ export default function CreateCalendarItemScreen() {
   const { tokens } = useTheme();
   const { place_id } = useLocalSearchParams<{ place_id?: string }>();
   const userId = useSessionStore((s) => s.session?.user.id);
-  const { data: profile } = useProfile(userId);
-  const coupleId = profile?.couple_id ?? undefined;
+  const scope = useDataScope();
 
-  const { data: wishlist } = useWishlist(coupleId);
-  const { mutate: createItem, isPending } = useCreateCalendarItem(coupleId);
+  const { data: wishlist } = useWishlistForUser(userId);
+  const { mutate: createItem, isPending } = useCreateCalendarItem(scope);
 
   const { control, handleSubmit, setValue, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -67,7 +66,7 @@ export default function CreateCalendarItemScreen() {
   }, [place_id, setValue]);
 
   const onSubmit = (values: FormValues) => {
-    if (!userId || !coupleId) return;
+    if (!userId) return;
 
     createItem(
       {
@@ -130,7 +129,7 @@ export default function CreateCalendarItemScreen() {
                     key={t.value}
                     onPress={() => onChange(t.value)}
                     className={[
-                      'min-h-[40px] justify-center rounded-pill border px-md',
+                      'min-h-[44px] justify-center rounded-pill border px-md',
                       active ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
                     ].join(' ')}
                   >

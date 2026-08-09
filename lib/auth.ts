@@ -44,6 +44,22 @@ export async function resendVerificationEmail(email: string): Promise<void> {
   if (error) throw error;
 }
 
+/**
+ * Send the "reset your password" email. When the user opens the link, Supabase
+ * redirects to `redirectTo` with recovery tokens in the URL hash; the
+ * reset-password screen picks those up and lets the user choose a new password.
+ */
+export async function sendPasswordResetEmail(
+  email: string,
+  redirectTo?: string
+): Promise<void> {
+  const { error } = await supabase.auth.resetPasswordForEmail(
+    email,
+    redirectTo ? { redirectTo } : undefined
+  );
+  if (error) throw error;
+}
+
 /** Map Supabase auth errors to short, human copy for form-level display. */
 export function authErrorMessage(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);

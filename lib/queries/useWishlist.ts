@@ -1,36 +1,67 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
-import type { WishlistRow } from '../database.types';
 import type { Place } from '../../types/place';
 
 export const wishlistKeys = {
-  byCouple: (coupleId: string | undefined) => ['wishlist', coupleId] as const,
+  forUser: (userId: string | undefined) => ['wishlist', userId] as const,
 };
 
-export interface WishlistItem extends WishlistRow {
-  place: Place | null;
+/**
+ * One row of the wishlist feed from the `get_wishlist_for_user` RPC (0015):
+ * the union of my personal likes and mutual couple matches. Partner-only
+ * likes are deliberately never returned (privacy decision — see STATUS.md).
+ */
+export interface WishlistItem {
+  id: string;
+  place_id: string;
+  /** True when both partners liked the place (mutual match → UI glow). */
+  both_liked: boolean;
+  liked_at: string;
+  place: Place;
 }
 
-async function fetchWishlist(coupleId: string): Promise<WishlistItem[]> {
-  const { data, error } = await supabase
-    .from('wishlist')
-    .select('*, place:places(*)')
-    .eq('couple_id', coupleId)
-    .order('both_liked_at', { ascending: false });
+async function fetchWishlistForUser(userId: string): Promise<WishlistItem[]> {
+  const { data, error } = await (supabase.rpc as any)('get_wishlist_for_user', {
+    p_user_id: userId,
+  });
 
   if (error) throw error;
   return (data ?? []) as WishlistItem[];
 }
 
 /**
- * The couple's shared wishlist (mutual matches). Each row has the matched
- * place joined inline so the screen doesn't need separate place fetches.
+ * Remove a place from the user's wishlist entirely: deletes every wishlist
+ * row they own for it — their personal like AND (when paired) the couple's
+ * mutual-match row. RLS (0015 `wishlist delete own or couple`) scopes the
+ * delete to rows the caller can touch, so this can't affect the partner's
+ * private likes.
  */
-export function useWishlist(coupleId: string | undefined) {
+export function useRemoveWishlistPlace(userId: string | undefined) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (placeId: string) => {
+      const { error } = await (supabase as any)
+        .from('wishlist')
+        .delete()
+        .eq('place_id', placeId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: wishlistKeys.forUser(userId) });
+    },
+  });
+}
+
+/**
+ * The user's wishlist: their own likes plus, when paired, mutual matches
+ * flagged with `both_liked`. Solo users see exactly what they liked.
+ */
+export function useWishlistForUser(userId: string | undefined) {
   return useQuery({
-    queryKey: wishlistKeys.byCouple(coupleId),
-    queryFn: () => fetchWishlist(coupleId as string),
+    queryKey: wishlistKeys.forUser(userId),
+    queryFn: () => fetchWishlistForUser(userId as string),
     staleTime: 60_000,
-    enabled: !!coupleId,
+    enabled: !!userId,
   });
 }

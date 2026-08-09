@@ -2,10 +2,9 @@ import { useState, useMemo, useCallback } from 'react';
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { useSessionStore } from '../../stores/session';
-import { useProfile } from '../../lib/queries/useProfile';
+import { applyScope, useDataScope } from '../../lib/dataScope';
 import { useCalendarMonth, CalendarItem } from '../../lib/queries/useCalendar';
-import { useMemoriesByDate, useCreateMemory, useUpdateMemory, useDeleteMemory, Memory } from '../../lib/queries/useMemories';
+import { useMemoriesByDate, Memory } from '../../lib/queries/useMemories';
 import { useTheme } from '../../theme/useTheme';
 import { CalendarGrid } from '../../components/calendar/CalendarGrid';
 import { AgendaList } from '../../components/calendar/AgendaList';
@@ -15,15 +14,19 @@ import { format, startOfMonth, endOfMonth, addMonths, isSameDay, parseISO } from
 // Create a query hook to load all memories in the current month range (added inline/reusing standard logic)
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
+import type { DataScope } from '../../lib/dataScope';
 
-function useMemoriesMonth(coupleId: string | undefined, monthStart: string, monthEnd: string) {
+function useMemoriesMonth(scope: DataScope, monthStart: string, monthEnd: string) {
+  const scopeKey = scope.coupleId ?? scope.userId ?? 'anonymous';
   return useQuery({
-    queryKey: ['memories', coupleId, 'month', monthStart, monthEnd],
+    queryKey: ['memories', scopeKey, 'month', monthStart, monthEnd],
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
-        .from('memories')
-        .select('*, place:places(*), media:memory_media(*)')
-        .eq('couple_id', coupleId)
+      const { data, error } = await applyScope(
+        (supabase as any)
+          .from('memories')
+          .select('*, place:places(*), media:memory_media(*)'),
+        scope
+      )
         .gte('memory_date', monthStart)
         .lte('memory_date', monthEnd)
         .is('deleted_at', null)
@@ -32,7 +35,7 @@ function useMemoriesMonth(coupleId: string | undefined, monthStart: string, mont
       return (data ?? []) as Memory[];
     },
     staleTime: 60_000,
-    enabled: !!coupleId,
+    enabled: !!scope.userId,
   });
 }
 
@@ -44,9 +47,7 @@ export default function CalendarScreen() {
   const insets = useSafeAreaInsets();
   const { tokens } = useTheme();
   const router = useRouter();
-  const userId = useSessionStore((s) => s.session?.user.id);
-  const { data: profile } = useProfile(userId);
-  const coupleId: string | undefined = profile?.couple_id ?? undefined;
+  const scope = useDataScope();
 
   // Current month state
   const [currentMonth, setCurrentMonth] = useState<Date>(new Date());
@@ -58,20 +59,20 @@ export default function CalendarScreen() {
 
   // Calendar plans data
   const { data: calendarItems, isLoading: isLoadingCalendar } = useCalendarMonth(
-    coupleId,
+    scope,
     format(monthStart, 'yyyy-MM-dd'),
     format(monthEnd, 'yyyy-MM-dd')
   );
 
   // Memories for selected date
   const { data: memories, isLoading: isLoadingMemories } = useMemoriesByDate(
-    coupleId,
+    scope,
     format(selectedDate, 'yyyy-MM-dd')
   );
 
   // Memories for the whole month to show dots on calendar
   const { data: monthMemories } = useMemoriesMonth(
-    coupleId,
+    scope,
     format(monthStart, 'yyyy-MM-dd'),
     format(monthEnd, 'yyyy-MM-dd')
   );
@@ -118,18 +119,6 @@ export default function CalendarScreen() {
 
   // Loading state
   const isLoading = isLoadingCalendar || isLoadingMemories;
-
-  // Empty state
-  if (!coupleId) {
-    return (
-      <View className="flex-1 items-center justify-center p-base bg-bg" style={{ paddingTop: insets.top }}>
-        <Text className="font-inter-bold text-h2 text-text">Calendar</Text>
-        <Text className="font-inter text-body text-text-muted mt-sm text-center">
-          Pair up to see your shared calendar
-        </Text>
-      </View>
-    );
-  }
 
   return (
     <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>

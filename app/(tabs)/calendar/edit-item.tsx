@@ -9,10 +9,10 @@ import { TextField } from '../../../components/ui/TextField';
 import { Button } from '../../../components/ui/Button';
 import { DateTimePickerField } from '../../../components/ui/DateTimePickerField';
 import { useUpdateCalendarItem, useDeleteCalendarItem, useCalendarItemById } from '../../../lib/queries/useCalendar';
-import { useWishlist } from '../../../lib/queries/useWishlist';
+import { useWishlistForUser } from '../../../lib/queries/useWishlist';
 import { usePlaces } from '../../../lib/queries/usePlaces';
 import { useSessionStore } from '../../../stores/session';
-import { useProfile } from '../../../lib/queries/useProfile';
+import { useDataScope } from '../../../lib/dataScope';
 import { useTheme } from '../../../theme/useTheme';
 import { startOfMonth, endOfMonth, format } from 'date-fns';
 
@@ -50,15 +50,14 @@ export default function EditCalendarItemScreen() {
   const { tokens } = useTheme();
   const { id } = useLocalSearchParams<{ id: string; place_id?: string }>();
   const userId = useSessionStore((s) => s.session?.user.id);
-  const { data: profile } = useProfile(userId);
-  const coupleId = profile?.couple_id ?? undefined;
+  const scope = useDataScope();
 
-  const { data: wishlist } = useWishlist(coupleId);
-  const { mutate: updateItem, isPending: isUpdating } = useUpdateCalendarItem(coupleId);
-  const { mutate: deleteItem, isPending: isDeleting } = useDeleteCalendarItem(coupleId);
+  const { data: wishlist } = useWishlistForUser(userId);
+  const { mutate: updateItem, isPending: isUpdating } = useUpdateCalendarItem(scope);
+  const { mutate: deleteItem, isPending: isDeleting } = useDeleteCalendarItem(scope);
 
   // Fetch the calendar item directly by ID — no month-range restriction.
-  const { data: calendarItem, isLoading } = useCalendarItemById(coupleId, id);
+  const { data: calendarItem, isLoading } = useCalendarItemById(scope, id);
 
   const { control, handleSubmit, reset, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -86,7 +85,7 @@ export default function EditCalendarItemScreen() {
   }, [calendarItem, reset]);
 
   const onSubmit = (values: FormValues) => {
-    if (!id || !userId || !coupleId) return;
+    if (!id || !userId) return;
 
     updateItem(
       {
@@ -110,7 +109,7 @@ export default function EditCalendarItemScreen() {
   };
 
   const handleDelete = () => {
-    if (!id || !coupleId) return;
+    if (!id) return;
 
     Alert.alert(
       'Delete Plan',
@@ -146,7 +145,7 @@ export default function EditCalendarItemScreen() {
       <View className="flex-1 items-center justify-center p-base bg-bg" style={{ paddingTop: insets.top }}>
         <Text className="font-inter-bold text-h2 text-text">Plan Not Found</Text>
         <Text className="font-inter text-body text-text-muted mt-sm text-center">
-          This plan may have been deleted or doesn't belong to your couple session.
+          This plan may have been deleted or is no longer accessible.
         </Text>
         <View className="mt-base w-full">
           <Button label="Go Back" onPress={() => router.back()} />
@@ -199,7 +198,7 @@ export default function EditCalendarItemScreen() {
                     key={t.value}
                     onPress={() => onChange(t.value)}
                     className={[
-                      'min-h-[40px] justify-center rounded-pill border px-md',
+                      'min-h-[44px] justify-center rounded-pill border px-md',
                       active ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
                     ].join(' ')}
                   >
@@ -227,7 +226,7 @@ export default function EditCalendarItemScreen() {
                     key={s.value}
                     onPress={() => onChange(s.value)}
                     className={[
-                      'min-h-[40px] justify-center rounded-pill border px-md',
+                      'min-h-[44px] justify-center rounded-pill border px-md',
                       active ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
                     ].join(' ')}
                   >

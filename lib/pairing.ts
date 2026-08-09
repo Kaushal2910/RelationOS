@@ -54,6 +54,19 @@ export async function redeemInviteCode(code: string): Promise<string> {
   return data as string;
 }
 
+/**
+ * Merge this user's solo data into the freshly-activated couple (0015):
+ * future solo plans become shared, common likes auto-match. Memories stay
+ * private. Returns the number of new common matches (drives the summary
+ * popup). Safe to call from both devices — everything is scoped to the
+ * caller's own rows and the couple-match insert is idempotent.
+ */
+export async function mergeSoloData(): Promise<number> {
+  const { data, error } = await (supabase.rpc as any)('merge_solo_data_on_pair');
+  if (error) throw error;
+  return (data as number) ?? 0;
+}
+
 /** Mark "pair later" so the route guard stops routing the user to pairing. */
 export async function skipPairing(userId: string): Promise<void> {
   const { error } = await supabase

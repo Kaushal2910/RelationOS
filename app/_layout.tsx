@@ -201,8 +201,9 @@ function StartupHealthCheck() {
  */
 function GlobalErrorHandlers() {
   useEffect(() => {
-    const origHandler = (global as any).ErrorUtils?.getGlobalHandler?.();
-    (global as any).ErrorUtils?.setGlobalHandler?.((error: Error, isFatal?: boolean) => {
+    const g = globalThis as any;
+    const origHandler = g.ErrorUtils?.getGlobalHandler?.();
+    g.ErrorUtils?.setGlobalHandler?.((error: Error, isFatal?: boolean) => {
       logger.error('[global] Unhandled error', error, { isFatal: !!isFatal });
       if (origHandler) origHandler(error, isFatal);
     });

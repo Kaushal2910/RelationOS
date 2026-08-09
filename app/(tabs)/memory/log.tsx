@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Pressable, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -6,15 +6,23 @@ import * as ImagePicker from 'expo-image-picker';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
+import { useQueryClient } from '@tanstack/react-query';
+import { X, Plus } from 'lucide-react-native';
 import { TextField } from '../../../components/ui/TextField';
 import { Button } from '../../../components/ui/Button';
-import { useCreateMemory } from '../../../lib/queries/useMemories';
-import { useWishlist } from '../../../lib/queries/useWishlist';
+import {
+  useCreateMemory,
+  useUpdateMemory,
+  useMemoryById,
+  memoryKeys,
+} from '../../../lib/queries/useMemories';
+import { useWishlistForUser } from '../../../lib/queries/useWishlist';
 import { useSessionStore } from '../../../stores/session';
-import { useProfile } from '../../../lib/queries/useProfile';
-import { uploadMemoryPhoto } from '../../../lib/storage';
+import { useDataScope } from '../../../lib/dataScope';
+import { uploadMemoryPhoto, getSignedMemoryUrls } from '../../../lib/storage';
 import { supabase } from '../../../lib/supabase';
 import { logger } from '../../../lib/logger';
+import type { MemoryMediaRow } from '../../../lib/database.types';
 
 const schema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -46,19 +54,28 @@ type FormValues = z.infer<typeof schema>;
 export default function LogMemoryScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const params = useLocalSearchParams<{ date?: string; place_id?: string; title?: string }>();
+  const params = useLocalSearchParams<{ date?: string; place_id?: string; title?: string; memory_id?: string }>();
   const userId = useSessionStore((s) => s.session?.user.id);
-  const { data: profile } = useProfile(userId);
-  const coupleId = profile?.couple_id ?? undefined;
+  const scope = useDataScope();
+  const queryClient = useQueryClient();
 
-  const { data: wishlist } = useWishlist(coupleId);
-  const { mutate: createMemory, isPending: isSavingMemory } = useCreateMemory(coupleId);
+  // Edit mode: a memory_id param loads the existing memory into the form.
+  const memoryId = params.memory_id;
+  const isEdit = !!memoryId;
+  const { data: existing, isLoading: loadingExisting } = useMemoryById(isEdit ? memoryId : undefined);
+
+  const { data: wishlist } = useWishlistForUser(userId);
+  const { mutate: createMemory, isPending: isSavingMemory } = useCreateMemory(scope);
+  const { mutate: updateMemory, isPending: isUpdatingMemory } = useUpdateMemory(scope);
 
   const [images, setImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Existing photos in edit mode (signed URLs keyed by storage path).
+  const [existingSigned, setExistingSigned] = useState<Map<string, string>>(new Map());
+  const existingMedia: MemoryMediaRow[] = existing?.media ?? [];
 
-  const { control, handleSubmit, formState: { errors } } = useForm<FormValues>({
+  const { control, handleSubmit, setValue, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       title: params.title || '',
@@ -67,6 +84,19 @@ export default function LogMemoryScreen() {
       place_id: params.place_id || null,
     },
   });
+
+  // Prefill the form from the loaded memory (edit mode).
+  useEffect(() => {
+    if (existing) {
+      setValue('title', existing.title ?? '');
+      setValue('note', existing.note ?? '');
+      setValue('memory_date', existing.memory_date);
+      setValue('place_id', existing.place_id);
+      if (existing.media?.length) {
+        getSignedMemoryUrls(existing.media.map((m) => m.url)).then(setExistingSigned);
+      }
+    }
+  }, [existing, setValue]);
 
   const pickImage = async () => {
     if (images.length >= 9) return;
@@ -87,9 +117,36 @@ export default function LogMemoryScreen() {
     setImages(prev => prev.filter((_, i) => i !== index));
   };
 
+  const uploadNewImages = async (memoryRowId: string, startPos: number, ownerId: string) => {
+    for (let i = 0; i < images.length; i++) {
+      const uri = images[i];
+      const name = uri.split('/').pop() || `photo_${Date.now()}_${i}.jpg`;
+      const path = await uploadMemoryPhoto(ownerId, memoryRowId, {
+        uri,
+        name,
+        type: 'image/jpeg',
+      });
+
+      const { error: mediaError } = await (supabase as any).from('memory_media').insert({
+        memory_id: memoryRowId,
+        url: path,
+        type: 'photo',
+        position: startPos + i,
+      });
+
+      if (mediaError) throw mediaError;
+    }
+  };
+
   const onSubmit = async (values: FormValues) => {
-    if (!userId || !coupleId) return;
-    if (images.length === 0) {
+    if (!userId) return;
+    // Edit mode: don't save until the existing memory (and its photo count)
+    // has loaded, or new-photo positions could collide with existing ones.
+    if (isEdit && !existing) {
+      setError(loadingExisting ? 'Loading your memory…' : 'Memory not found.');
+      return;
+    }
+    if (!isEdit && images.length === 0) {
       setError('At least one photo is required to save a memory.');
       return;
     }
@@ -97,7 +154,35 @@ export default function LogMemoryScreen() {
     setError(null);
 
     try {
-      // 1. Create memory row
+      if (isEdit && memoryId) {
+        // 1. Update the memory text fields.
+        await new Promise<void>((resolve, reject) => {
+          updateMemory(
+            {
+              id: memoryId,
+              updates: {
+                title: values.title,
+                note: values.note,
+                memory_date: values.memory_date,
+                place_id: values.place_id,
+              },
+            },
+            {
+              onSuccess: () => resolve(),
+              onError: (err) => reject(err),
+            }
+          );
+        });
+        // 2. Append newly picked photos.
+        if (images.length > 0) {
+          await uploadNewImages(memoryId, existingMedia.length, scope.coupleId ?? userId);
+        }
+        queryClient.invalidateQueries({ queryKey: memoryKeys.byId(memoryId) });
+        router.back();
+        return;
+      }
+
+      // ── Create path ───────────────────────────────────────────────────
       const memory = await new Promise<any>((resolve, reject) => {
         createMemory(
           {
@@ -115,28 +200,7 @@ export default function LogMemoryScreen() {
         );
       });
 
-      // 2. Upload images and insert records
-      if (images.length > 0) {
-        for (let i = 0; i < images.length; i++) {
-          const uri = images[i];
-          const name = uri.split('/').pop() || `photo_${i}.jpg`;
-          const path = await uploadMemoryPhoto(memory.id, {
-            uri,
-            name,
-            type: 'image/jpeg',
-          });
-
-          const { error: mediaError } = await supabase.from('memory_media' as any).insert({
-            memory_id: memory.id,
-            url: path,
-            type: 'photo',
-            position: i,
-          } as any);
-
-          if (mediaError) throw mediaError;
-        }
-      }
-
+      await uploadNewImages(memory.id, 0, scope.coupleId ?? userId);
       router.back();
     } catch (err: any) {
       logger.error('[log-memory] Failed', err);
@@ -150,8 +214,8 @@ export default function LogMemoryScreen() {
     <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
       {/* Header */}
       <View className="px-base pb-sm pt-sm border-b border-border flex-row justify-between items-center">
-        <Text className="font-inter-bold text-h2 text-text">Log Memory</Text>
-        <Pressable onPress={() => router.back()} accessibilityRole="button">
+        <Text className="font-inter-bold text-h2 text-text">{isEdit ? 'Edit Memory' : 'Log Memory'}</Text>
+        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Cancel">
           <Text className="font-inter text-body text-primary">Cancel</Text>
         </Pressable>
       </View>
@@ -255,26 +319,40 @@ export default function LogMemoryScreen() {
         {/* Photo Grid */}
         <View className="mb-lg">
           <Text className="mb-xs font-inter-medium text-label text-text-muted">
-            Photos (Required, Max 9) <Text className="text-pass">*</Text>
+            {isEdit ? 'Photos (add more)' : 'Photos (Required, Max 9)'} <Text className="text-pass">*</Text>
           </Text>
           <View className="flex-row flex-wrap gap-sm">
+            {existingMedia.map((m) => {
+              const uri = existingSigned.get(m.url);
+              if (!uri) return null;
+              return (
+                <View key={m.id} className="relative w-24 h-24 bg-surface-alt rounded-lg overflow-hidden">
+                  <Image source={{ uri }} className="w-full h-full object-cover" />
+                </View>
+              );
+            })}
             {images.map((uri, idx) => (
               <View key={uri} className="relative w-24 h-24 bg-surface-alt rounded-lg overflow-hidden">
                 <Image source={{ uri }} className="w-full h-full object-cover" />
                 <Pressable
                   onPress={() => removeImage(idx)}
-                  className="absolute top-1 right-1 bg-black/60 rounded-full w-6 h-6 items-center justify-center"
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove photo"
+                  className="absolute top-1 right-1 bg-black/60 rounded-full w-9 h-9 items-center justify-center"
                 >
-                  <Text className="text-white text-caption font-bold">×</Text>
+                  <X size={16} color="#FFFFFF" />
                 </Pressable>
               </View>
             ))}
-            {images.length < 9 && (
+            {existingMedia.length + images.length < 9 && (
               <Pressable
                 onPress={pickImage}
+                accessibilityRole="button"
+                accessibilityLabel="Add photos"
                 className="w-24 h-24 border border-dashed border-border bg-surface rounded-lg items-center justify-center"
               >
-                <Text className="text-text-muted font-inter-semibold text-h2">+</Text>
+                <Plus size={28} className="text-text-muted" />
                 <Text className="text-text-subtle font-sans text-[10px]">Add Photo</Text>
               </Pressable>
             )}
@@ -289,9 +367,9 @@ export default function LogMemoryScreen() {
 
         <View className="mt-base">
           <Button
-            label="Save Memory"
+            label={isEdit ? 'Save Changes' : 'Save Memory'}
             onPress={handleSubmit(onSubmit)}
-            loading={isSavingMemory || uploading}
+            loading={isSavingMemory || isUpdatingMemory || uploading}
           />
         </View>
       </ScrollView>

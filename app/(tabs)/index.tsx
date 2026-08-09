@@ -7,6 +7,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../theme/useTheme';
 import { useSessionStore } from '../../stores/session';
 import { useProfile, useCouple, usePartnerProfile } from '../../lib/queries/useProfile';
+import { useDataScope } from '../../lib/dataScope';
 import { useNextCalendarItem, useCalendarMonth, useUnloggedPastCalendarItem } from '../../lib/queries/useCalendar';
 import { useLatestMemory, useRecentMemories } from '../../lib/queries/useMemories';
 import { useActiveSnaps, useViewDailySnap, DailySnapWithUrl } from '../../lib/queries/useDailySnaps';
@@ -29,12 +30,15 @@ export default function DashboardScreen() {
   // Queries
   const { data: profile, isLoading: isLoadingProfile, error: profileErr } = useProfile(userId);
   const coupleId = profile?.couple_id;
+  // Ownership scope for calendar/memory data: couple-shared when paired,
+  // own rows when solo (migration 0015). Snaps/streaks stay couple-only.
+  const scope = useDataScope();
 
   const { data: couple, isLoading: isLoadingCouple } = useCouple(coupleId ?? undefined);
   const { data: partner, isLoading: isLoadingPartner } = usePartnerProfile(userId, coupleId ?? undefined);
-  const { data: nextDate, isLoading: isLoadingNextDate } = useNextCalendarItem(coupleId ?? undefined);
-  const { data: latestMemory, isLoading: isLoadingLatestMemory } = useLatestMemory(coupleId ?? undefined);
-  const { data: unloggedPastDate } = useUnloggedPastCalendarItem(coupleId ?? undefined);
+  const { data: nextDate, isLoading: isLoadingNextDate } = useNextCalendarItem(scope);
+  const { data: latestMemory, isLoading: isLoadingLatestMemory } = useLatestMemory(scope);
+  const { data: unloggedPastDate } = useUnloggedPastCalendarItem(scope);
 
   // Daily Snaps queries
   const { data: activeSnaps, isLoading: isLoadingSnaps } = useActiveSnaps(coupleId ?? undefined, userId);
@@ -44,7 +48,7 @@ export default function DashboardScreen() {
   const [viewingSnap, setViewingSnap] = useState<DailySnapWithUrl | null>(null);
 
   // Fetch recent memories to build the collage
-  const { data: recentMemories } = useRecentMemories(coupleId ?? undefined, 5);
+  const { data: recentMemories } = useRecentMemories(scope, 5);
 
   const [memoryUrl, setMemoryUrl] = useState<string | null>(null);
   const [collageUrls, setCollageUrls] = useState<string[]>([]);
@@ -380,7 +384,7 @@ export default function DashboardScreen() {
                   No upcoming dates planned yet. Ready to build a new romantic memory?
                 </Text>
                 <Pressable
-                  onPress={() => router.push('/(tabs)/calendar' as any)}
+                  onPress={() => router.push('/(tabs)/discover' as any)}
                   className="px-lg py-sm items-center justify-center rounded-xl bg-primary active:scale-95 transition-transform duration-150 shadow-sm shadow-primary/10"
                 >
                   <Text className="font-inter-semibold text-caption text-white">Find a Spot</Text>
@@ -426,7 +430,7 @@ export default function DashboardScreen() {
                   No memories logged yet. Record your first date spot memory!
                 </Text>
                 <Pressable
-                  onPress={() => router.push('/(tabs)/calendar' as any)}
+                  onPress={() => router.push('/(tabs)/memory/log' as any)}
                   className="px-lg py-sm items-center justify-center rounded-xl bg-surface-alt border border-border active:scale-95 transition-transform duration-150"
                 >
                   <Text className="font-inter-semibold text-caption text-text">Log a Memory</Text>

@@ -1,3 +1,4 @@
+import { forwardRef, useImperativeHandle, type Ref } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -6,6 +7,7 @@ import Animated, {
   withSpring,
   withTiming,
   runOnJS,
+  ReduceMotion,
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../../theme/useTheme';
@@ -15,7 +17,8 @@ import { PlaceCardBody } from './PlaceCard';
 const SWIPE_THRESHOLD = 120; // px — commit swipe
 const ROTATION_DIVISOR = 15; // px per degree
 const FLY_OUT_DURATION = 300; // ms
-const SPRING_BACK_CONFIG = { damping: 20, stiffness: 300 };
+const SPRING_BACK_CONFIG = { damping: 20, stiffness: 300, reduceMotion: ReduceMotion.System };
+const FLY_OUT_CONFIG = { duration: FLY_OUT_DURATION, reduceMotion: ReduceMotion.System };
 
 const triggerSelectionHaptic = () => {
   Haptics.selectionAsync().catch(() => {});
@@ -42,12 +45,21 @@ interface SwipeableCardProps {
 }
 
 /**
+ * Imperative handle so the deck can trigger a swipe from the accessible
+ * Like/Pass buttons (the drag gesture is not the only input path).
+ */
+export interface SwipeableCardHandle {
+  swipe: (decision: 'like' | 'pass') => void;
+}
+
+/**
  * A single draggable Discover card. Uses Reanimated 4 shared values + a single
  * Gesture.Pan() for 60fps drag/rotate. LIKE/PASS stamps fade in as the user
  * drags past 20px. At ≥120px the swipe commits (fly-out + onSwipe callback).
  * Detail no longer opens on tap — use the (i) button (onInfoPress) instead.
  */
-export function SwipeableCard({ place, onSwipe, onInfoPress }: SwipeableCardProps) {
+export const SwipeableCard = forwardRef<SwipeableCardHandle, SwipeableCardProps>(
+  function SwipeableCard({ place, onSwipe, onInfoPress }: SwipeableCardProps, ref: Ref<SwipeableCardHandle>) {
   const { tokens } = useTheme();
 
   const translateX = useSharedValue(0);
@@ -82,11 +94,9 @@ export function SwipeableCard({ place, onSwipe, onInfoPress }: SwipeableCardProp
         // Commit: fly the card off-screen in the swipe direction.
         const currentY = translateY.value;
         const flyOut = translationX > 0 ? translationX + 500 : translationX - 500;
-        translateX.value = withTiming(flyOut, { duration: FLY_OUT_DURATION });
-        translateY.value = withTiming(currentY + (translationX > 0 ? 200 : -200), {
-          duration: FLY_OUT_DURATION,
-        });
-        rotation.value = withTiming(translationX > 0 ? 30 : -30, { duration: FLY_OUT_DURATION });
+        translateX.value = withTiming(flyOut, FLY_OUT_CONFIG);
+        translateY.value = withTiming(currentY + (translationX > 0 ? 200 : -200), FLY_OUT_CONFIG);
+        rotation.value = withTiming(translationX > 0 ? 30 : -30, FLY_OUT_CONFIG);
 
         runOnJS(triggerSuccessHaptic)();
         const decision = translationX > 0 ? 'like' : 'pass';
@@ -98,6 +108,19 @@ export function SwipeableCard({ place, onSwipe, onInfoPress }: SwipeableCardProp
         rotation.value = withSpring(0, SPRING_BACK_CONFIG);
       }
     });
+
+  // Programmatic swipe from the Like/Pass buttons — same fly-out as the
+  // gesture, triggered from JS. Honors Reduce Motion via FLY_OUT_CONFIG.
+  useImperativeHandle(ref, () => ({
+    swipe: (decision: 'like' | 'pass') => {
+      const dir = decision === 'like' ? 1 : -1;
+      translateX.value = withTiming(dir * 900, FLY_OUT_CONFIG);
+      translateY.value = withTiming(translateY.value + dir * 200, FLY_OUT_CONFIG);
+      rotation.value = withTiming(dir * 30, FLY_OUT_CONFIG);
+      triggerSuccessHaptic();
+      onSwipe(decision);
+    },
+  }));
 
   const animatedStyle = useAnimatedStyle(() => {
     'worklet';
@@ -149,7 +172,8 @@ export function SwipeableCard({ place, onSwipe, onInfoPress }: SwipeableCardProp
       </Animated.View>
     </GestureDetector>
   );
-}
+  }
+);
 
 const styles = StyleSheet.create({
   cardWrapper: {

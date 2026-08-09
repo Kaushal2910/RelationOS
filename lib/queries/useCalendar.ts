@@ -1,12 +1,19 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
-import type { CalendarItemRow, ItemStatus, CalendarType } from '../database.types';
+import { applyScope, coupleIdForInsert, type DataScope } from '../dataScope';
+import type { CalendarItemRow } from '../database.types';
 import type { Place } from '../../types/place';
 
+/**
+ * Query keys are keyed by the ownership scope (couple id when paired, user id
+ * when solo) so caches never leak between the two states.
+ */
+const scopeKey = (scope: DataScope) => scope.coupleId ?? scope.userId ?? 'anonymous';
+
 export const calendarKeys = {
-  byCouple: (coupleId: string | undefined) => ['calendar', coupleId] as const,
-  byMonth: (coupleId: string | undefined, monthStart: string, monthEnd: string) =>
-    ['calendar', coupleId, monthStart, monthEnd] as const,
+  byScope: (scope: DataScope) => ['calendar', scopeKey(scope)] as const,
+  byMonth: (scope: DataScope, monthStart: string, monthEnd: string) =>
+    ['calendar', scopeKey(scope), monthStart, monthEnd] as const,
 };
 
 export interface CalendarItem extends CalendarItemRow {
@@ -14,14 +21,16 @@ export interface CalendarItem extends CalendarItemRow {
 }
 
 async function fetchCalendarMonth(
-  coupleId: string,
+  scope: DataScope,
   monthStart: string,
   monthEnd: string
 ): Promise<CalendarItem[]> {
-  const { data, error } = await (supabase as any)
-    .from('calendar_items')
-    .select('*, place:places(*)')
-    .eq('couple_id', coupleId)
+  const { data, error } = await applyScope(
+    (supabase as any)
+      .from('calendar_items')
+      .select('*, place:places(*)'),
+    scope
+  )
     .gte('starts_at', monthStart)
     .lte('starts_at', monthEnd)
     .is('deleted_at', null)
@@ -32,12 +41,12 @@ async function fetchCalendarMonth(
 }
 
 async function createCalendarItem(
-  coupleId: string,
+  scope: DataScope,
   item: Omit<CalendarItemRow, 'id' | 'couple_id' | 'created_at' | 'updated_at' | 'deleted_at'>
 ): Promise<CalendarItem> {
   const { data, error } = await (supabase as any)
     .from('calendar_items')
-    .insert({ ...item, couple_id: coupleId })
+    .insert({ ...item, couple_id: coupleIdForInsert(scope) })
     .select('*, place:places(*)')
     .single();
 
@@ -70,32 +79,34 @@ async function deleteCalendarItem(id: string): Promise<void> {
 }
 
 /**
- * Calendar items for a couple within a month range.
+ * Calendar items within a month range for the caller's scope
+ * (couple-shared when paired, own rows when solo).
  */
 export function useCalendarMonth(
-  coupleId: string | undefined,
+  scope: DataScope,
   monthStart: string,
   monthEnd: string
 ) {
   return useQuery({
-    queryKey: calendarKeys.byMonth(coupleId, monthStart, monthEnd),
-    queryFn: () => fetchCalendarMonth(coupleId as string, monthStart, monthEnd),
+    queryKey: calendarKeys.byMonth(scope, monthStart, monthEnd),
+    queryFn: () => fetchCalendarMonth(scope, monthStart, monthEnd),
     staleTime: 60_000,
-    enabled: !!coupleId,
+    enabled: !!scope.userId,
   });
 }
 
 /**
- * Create a new calendar item.
+ * Create a new calendar item. Solo users get couple_id = null (private row);
+ * paired users write to the shared couple scope.
  */
-export function useCreateCalendarItem(coupleId: string | undefined) {
+export function useCreateCalendarItem(scope: DataScope) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (item: Omit<CalendarItemRow, 'id' | 'couple_id' | 'created_at' | 'updated_at' | 'deleted_at'>) =>
-      createCalendarItem(coupleId as string, item),
+      createCalendarItem(scope, item),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: calendarKeys.byCouple(coupleId) });
+      queryClient.invalidateQueries({ queryKey: calendarKeys.byScope(scope) });
     },
   });
 }
@@ -103,14 +114,14 @@ export function useCreateCalendarItem(coupleId: string | undefined) {
 /**
  * Update an existing calendar item.
  */
-export function useUpdateCalendarItem(coupleId: string | undefined) {
+export function useUpdateCalendarItem(scope: DataScope) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: ({ id, updates }: { id: string; updates: Partial<CalendarItemRow> }) =>
       updateCalendarItem(id, updates),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: calendarKeys.byCouple(coupleId) });
+      queryClient.invalidateQueries({ queryKey: calendarKeys.byScope(scope) });
     },
   });
 }
@@ -118,22 +129,24 @@ export function useUpdateCalendarItem(coupleId: string | undefined) {
 /**
  * Delete a calendar item (soft delete).
  */
-export function useDeleteCalendarItem(coupleId: string | undefined) {
+export function useDeleteCalendarItem(scope: DataScope) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (id: string) => deleteCalendarItem(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: calendarKeys.byCouple(coupleId) });
+      queryClient.invalidateQueries({ queryKey: calendarKeys.byScope(scope) });
     },
   });
 }
 
-async function fetchNextCalendarItem(coupleId: string): Promise<CalendarItem | null> {
-  const { data, error } = await (supabase as any)
-    .from('calendar_items')
-    .select('*, place:places(*)')
-    .eq('couple_id', coupleId)
+async function fetchNextCalendarItem(scope: DataScope): Promise<CalendarItem | null> {
+  const { data, error } = await applyScope(
+    (supabase as any)
+      .from('calendar_items')
+      .select('*, place:places(*)'),
+    scope
+  )
     .gte('starts_at', new Date().toISOString())
     .is('deleted_at', null)
     .eq('status', 'planned')
@@ -148,21 +161,23 @@ async function fetchNextCalendarItem(coupleId: string): Promise<CalendarItem | n
 /**
  * Fetch the single next upcoming planned calendar item.
  */
-export function useNextCalendarItem(coupleId: string | undefined) {
+export function useNextCalendarItem(scope: DataScope) {
   return useQuery({
-    queryKey: ['calendar', coupleId, 'next'],
-    queryFn: () => fetchNextCalendarItem(coupleId as string),
-    enabled: !!coupleId,
+    queryKey: ['calendar', scopeKey(scope), 'next'],
+    queryFn: () => fetchNextCalendarItem(scope),
+    enabled: !!scope.userId,
     staleTime: 30_000,
   });
 }
 
-async function fetchUnloggedPastCalendarItem(coupleId: string): Promise<CalendarItem | null> {
-  // Query all past planned calendar items
-  const { data, error } = await (supabase as any)
-    .from('calendar_items')
-    .select('*, place:places(*)')
-    .eq('couple_id', coupleId)
+async function fetchUnloggedPastCalendarItem(scope: DataScope): Promise<CalendarItem | null> {
+  // Query all past planned calendar items in scope
+  const { data, error } = await applyScope(
+    (supabase as any)
+      .from('calendar_items')
+      .select('*, place:places(*)'),
+    scope
+  )
     .lt('starts_at', new Date().toISOString())
     .is('deleted_at', null)
     .eq('status', 'planned')
@@ -171,13 +186,14 @@ async function fetchUnloggedPastCalendarItem(coupleId: string): Promise<Calendar
   if (error) throw error;
   if (!data || data.length === 0) return null;
 
-  // Query all memory logs for this couple to find which items have already been logged.
+  // Query all memory logs in scope to find which items have already been logged.
   // We match by calendar_item_id or date/place.
-  const { data: memories, error: memError } = await (supabase as any)
-    .from('memories')
-    .select('calendar_item_id, place_id, memory_date')
-    .eq('couple_id', coupleId)
-    .is('deleted_at', null);
+  const { data: memories, error: memError } = await applyScope(
+    (supabase as any)
+      .from('memories')
+      .select('calendar_item_id, place_id, memory_date'),
+    scope
+  ).is('deleted_at', null);
 
   if (memError) throw memError;
 
@@ -203,20 +219,22 @@ async function fetchUnloggedPastCalendarItem(coupleId: string): Promise<Calendar
 /**
  * Fetch the most recent past calendar item that doesn't have an associated logged memory.
  */
-export function useUnloggedPastCalendarItem(coupleId: string | undefined) {
+export function useUnloggedPastCalendarItem(scope: DataScope) {
   return useQuery({
-    queryKey: ['calendar', coupleId, 'unlogged_past'],
-    queryFn: () => fetchUnloggedPastCalendarItem(coupleId as string),
-    enabled: !!coupleId,
+    queryKey: ['calendar', scopeKey(scope), 'unlogged_past'],
+    queryFn: () => fetchUnloggedPastCalendarItem(scope),
+    enabled: !!scope.userId,
     staleTime: 10_000,
   });
 }
 
-async function fetchCalendarItemById(coupleId: string, id: string): Promise<CalendarItem | null> {
-  const { data, error } = await (supabase as any)
-    .from('calendar_items')
-    .select('*, place:places(*)')
-    .eq('couple_id', coupleId)
+async function fetchCalendarItemById(scope: DataScope, id: string): Promise<CalendarItem | null> {
+  const { data, error } = await applyScope(
+    (supabase as any)
+      .from('calendar_items')
+      .select('*, place:places(*)'),
+    scope
+  )
     .eq('id', id)
     .is('deleted_at', null)
     .maybeSingle();
@@ -228,11 +246,11 @@ async function fetchCalendarItemById(coupleId: string, id: string): Promise<Cale
 /**
  * Fetch a single calendar item by ID (for edit screen).
  */
-export function useCalendarItemById(coupleId: string | undefined, id: string | undefined) {
+export function useCalendarItemById(scope: DataScope, id: string | undefined) {
   return useQuery({
-    queryKey: ['calendar', coupleId, id],
-    queryFn: () => fetchCalendarItemById(coupleId as string, id as string),
-    enabled: !!coupleId && !!id,
+    queryKey: ['calendar', scopeKey(scope), id],
+    queryFn: () => fetchCalendarItemById(scope, id as string),
+    enabled: !!scope.userId && !!id,
     staleTime: 30_000,
   });
 }

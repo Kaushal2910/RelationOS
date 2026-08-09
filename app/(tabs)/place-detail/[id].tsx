@@ -3,11 +3,13 @@ import { Alert, Linking, Pressable, ScrollView, Share, Text, useWindowDimensions
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, Calendar, MapPin, Star, Share2, CheckCircle, BookOpen, Navigation } from 'lucide-react-native';
+import { ArrowLeft, MapPin, Star, Share2, CheckCircle, BookOpen, Navigation } from 'lucide-react-native';
+import * as Location from 'expo-location';
 import { useTheme } from '../../../theme/useTheme';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../../lib/supabase';
 import { useSessionStore } from '../../../stores/session';
+import { useDataScope } from '../../../lib/dataScope';
 import type { Place } from '../../../types/place';
 import { priceLevelToRupees } from '../../../types/place';
 import { ImagePlaceholder } from '../../../components/ui/ImagePlaceholder';
@@ -21,11 +23,13 @@ export default function PlaceDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { width: screenWidth } = useWindowDimensions();
 
+  const scope = useDataScope();
   const [place, setPlace] = useState<Place | null>(null);
   const [images, setImages] = useState<string[]>([]);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isError, setIsError] = useState(false);
+  const [distanceKm, setDistanceKm] = useState<number | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -64,6 +68,38 @@ export default function PlaceDetailScreen() {
     return () => { mounted = false; };
   }, [id]);
 
+  // Real distance from the device to the place (only when permission was
+  // already granted — never fabricated, and never prompts for location).
+  useEffect(() => {
+    const lat = place?.lat;
+    const lng = place?.lng;
+    if (lat == null || lng == null) return;
+    let mounted = true;
+    (async () => {
+      try {
+        const { status } = await Location.getForegroundPermissionsAsync();
+        if (status !== 'granted' || !mounted) return;
+        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        if (!mounted) return;
+        const toRad = (d: number) => (d * Math.PI) / 180;
+        const R = 6371; // km
+        const dLat = toRad(lat - pos.coords.latitude);
+        const dLng = toRad(lng - pos.coords.longitude);
+        const a =
+          Math.sin(dLat / 2) ** 2 +
+          Math.cos(toRad(pos.coords.latitude)) *
+            Math.cos(toRad(lat)) *
+            Math.sin(dLng / 2) ** 2;
+        setDistanceKm(2 * R * Math.asin(Math.sqrt(a)));
+      } catch {
+        // Location unavailable — distance stays hidden.
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [place?.id]);
+
   // ── Loading ──────────────────────────────────────────────────────────────
   if (isLoading) {
     return (
@@ -91,7 +127,15 @@ export default function PlaceDetailScreen() {
   }
 
   const price = priceLevelToRupees(place.price_level);
-  const distance = place.lat && place.lng ? '2.4 km away' : 'Distance unknown';
+  // Honest location line: real distance when known, otherwise the area.
+  const locationLabel =
+    distanceKm != null
+      ? distanceKm < 1
+        ? `${Math.round(distanceKm * 1000)} m away`
+        : `${distanceKm.toFixed(1)} km away`
+      : place.area
+        ? `${place.area}, ${place.city}`
+        : null;
 
   // ── Action handlers ──────────────────────────────────────────────────────
   const handleDirections = () => {
@@ -123,27 +167,44 @@ export default function PlaceDetailScreen() {
   };
 
   const handleSaveToCalendar = () => {
-    router.push('/calendar');
+    // Opens the New Plan screen with this place pre-selected (no dead end).
+    router.push({
+      pathname: '/(tabs)/calendar/create-item',
+      params: { place_id: place.id },
+    } as never);
   };
 
   const handleMarkAsDone = async () => {
     if (!userId || !place.id) return;
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('couple_id')
-      .eq('id', userId)
-      .single();
-    const coupleId = (profile as { couple_id: string | null } | null)?.couple_id;
-    if (!coupleId) return;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error } = await (supabase.from('wishlist') as any)
-      .update({ status: 'done' })
-      .eq('couple_id', coupleId)
-      .eq('place_id', place.id);
-    if (error) {
-      Alert.alert('Couldn\'t update', error.message);
-    } else {
-      Alert.alert('Done! 💞', 'Marked as done on your shared wishlist.');
+    try {
+      let query = (supabase.from('wishlist') as any)
+        .update({ status: 'done' })
+        .eq('place_id', place.id)
+        .select('id');
+      // Scope the update: shared wishlist when paired, personal likes solo.
+      query = scope.coupleId
+        ? query.eq('couple_id', scope.coupleId)
+        : query.eq('created_by', userId);
+      const { data, error } = await query;
+      if (error) throw error;
+      if (!data || data.length === 0) {
+        Alert.alert(
+          'Not on your wishlist',
+          'Like this spot on Discover first — then you can mark it as done here.'
+        );
+        return;
+      }
+      Alert.alert(
+        'Done! 💞',
+        scope.coupleId
+          ? 'Marked as done on your shared wishlist.'
+          : 'Marked as done on your wishlist.'
+      );
+    } catch (err) {
+      Alert.alert(
+        "Couldn't update",
+        err instanceof Error ? err.message : 'Something went wrong.'
+      );
     }
   };
 
@@ -246,7 +307,14 @@ export default function PlaceDetailScreen() {
                 </View>
               ) : null}
               {place.rating != null ? <View className="w-1 h-1 rounded-full bg-border" /> : null}
-              <Text className="font-sans text-label text-text-muted">{distance}</Text>
+              {locationLabel ? (
+                <>
+                  {price || place.rating != null ? (
+                    <View className="w-1 h-1 rounded-full bg-border" />
+                  ) : null}
+                  <Text className="font-sans text-label text-text-muted">{locationLabel}</Text>
+                </>
+              ) : null}
             </View>
           </View>
 

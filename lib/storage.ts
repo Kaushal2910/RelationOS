@@ -6,12 +6,18 @@ const MEMORY_MEDIA_BUCKET = 'memory-media';
 /**
  * Upload a photo to the memory-media bucket.
  * Returns the public URL path (not a full URL - use getSignedUrl to fetch).
+ *
+ * Storage layout: `${ownerId}/${memoryId}_${ts}_${name}` where ownerId is the
+ * couple id when paired or the user id when solo — matches the owner-folder
+ * storage policy (migration 0015). The memoryId prefix keeps media traceable
+ * per memory within the owner folder.
  */
 export async function uploadMemoryPhoto(
+  ownerId: string,
   memoryId: string,
   file: { uri: string; name: string; type: string }
 ): Promise<string> {
-  const fileName = `${memoryId}/${Date.now()}_${file.name}`;
+  const fileName = `${ownerId}/${memoryId}_${Date.now()}_${file.name}`;
 
   // Convert React Native file URI to blob using XMLHttpRequest
   const blob = await new Promise<Blob>((resolve, reject) => {

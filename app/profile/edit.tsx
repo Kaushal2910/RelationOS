@@ -101,7 +101,7 @@ export default function EditProfileScreen() {
           onPress={() => router.back()}
           accessibilityRole="button"
           accessibilityLabel="Go back"
-          className="h-10 w-10 items-center justify-center rounded-full active:scale-90 transition-transform"
+          className="h-11 w-11 items-center justify-center rounded-full active:scale-90 transition-transform"
         >
           <ArrowLeft size={22} color={tokens.text} />
         </Pressable>
@@ -111,7 +111,7 @@ export default function EditProfileScreen() {
           disabled={uploading}
           accessibilityRole="button"
           accessibilityLabel="Save profile"
-          className="h-10 w-10 items-center justify-center rounded-full bg-primary-soft active:scale-90 transition-transform"
+          className="h-11 w-11 items-center justify-center rounded-full bg-primary-soft active:scale-90 transition-transform"
         >
           {uploading ? (
             <ActivityIndicator size="small" color={tokens.primary} />

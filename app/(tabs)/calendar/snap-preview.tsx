@@ -5,7 +5,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { TextField } from '../../../components/ui/TextField';
 import { Button } from '../../../components/ui/Button';
-import { useSendDailySnap } from '../../../lib/queries/useDailySnaps';
+import { useSendDailySnap, validateSnapImage } from '../../../lib/queries/useDailySnaps';
 import { useSessionStore } from '../../../stores/session';
 import { useProfile } from '../../../lib/queries/useProfile';
 import { useTheme } from '../../../theme/useTheme';
@@ -32,6 +32,13 @@ export default function SnapPreviewScreen() {
   const handleSend = () => {
     if (!uri || !userId || !coupleId) {
       Alert.alert('Error', 'Missing required photo or pairing session context.');
+      return;
+    }
+
+    // Datatype check before hitting the network
+    const typeError = validateSnapImage(uri);
+    if (typeError) {
+      Alert.alert('Invalid Snap', typeError);
       return;
     }
 

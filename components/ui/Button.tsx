@@ -1,4 +1,5 @@
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
 import { useTheme } from '../../theme/useTheme';
 
 type Variant = 'primary' | 'secondary' | 'ghost';
@@ -10,6 +11,8 @@ interface ButtonProps {
   loading?: boolean;
   disabled?: boolean;
   fullWidth?: boolean;
+  /** Optional leading icon rendered next to the label. */
+  icon?: ReactNode;
 }
 
 const container: Record<Variant, string> = {
@@ -32,6 +35,7 @@ export function Button({
   loading = false,
   disabled = false,
   fullWidth = true,
+  icon,
 }: ButtonProps) {
   const { tokens } = useTheme();
   const isDisabled = disabled || loading;
@@ -52,7 +56,8 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={variant === 'primary' ? '#FFFFFF' : tokens.primary} />
       ) : (
-        <View className="flex-row items-center">
+        <View className="flex-row items-center justify-center" style={{ gap: 8 }}>
+          {icon ? icon : null}
           <Text className={`font-inter-semibold text-label ${text[variant]}`}>{label}</Text>
         </View>
       )}

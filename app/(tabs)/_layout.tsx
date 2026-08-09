@@ -1,11 +1,13 @@
 import { Tabs } from 'expo-router';
 import { Home, Compass, Heart, CalendarDays, User } from 'lucide-react-native';
 import { useTheme } from '../../theme/useTheme';
+import { PairSummaryOverlay } from '../../components/pairing/PairSummaryOverlay';
 
 /** Authenticated tab shell. Dashboard is index, Discover is discover. */
 export default function TabsLayout() {
   const { tokens } = useTheme();
   return (
+    <>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -63,5 +65,8 @@ export default function TabsLayout() {
         options={{ href: null, title: 'Memory Detail' }}
       />
     </Tabs>
+    {/* One-shot "common date ideas found" popup after pairing (migration 0015) */}
+    <PairSummaryOverlay />
+    </>
   );
 }

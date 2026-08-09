@@ -3,6 +3,7 @@ import { Text, View, ScrollView, ActivityIndicator, Alert, Pressable, Image } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useColorScheme } from 'nativewind';
+import { LinearGradient } from 'expo-linear-gradient';
 import {
   User,
   ChevronRight,
@@ -58,7 +59,7 @@ export default function ProfileScreen() {
 
   const handleUnpair = () => {
     Alert.alert(
-      'Unpair Relationship',
+      'Unpair Connection',
       'Are you sure you want to unpair? You will lose access to your shared wishlist, calendar plans, and memory logs.',
       [
         { text: 'Cancel', style: 'cancel' },
@@ -87,7 +88,6 @@ export default function ProfileScreen() {
       <View className="flex-row items-center justify-between px-base py-sm border-b border-border bg-surface">
         <View className="flex-row items-center gap-xs">
           <Heart size={22} color={tokens.primary} fill={tokens.primary} />
-          <Text className="font-inter-bold text-h2 text-primary">RelationshipOS</Text>
         </View>
         <Pressable
           className="p-sm active:opacity-75 transition-opacity"
@@ -109,7 +109,26 @@ export default function ProfileScreen() {
         >
           {/* Profile Header */}
           <View className="items-center mb-xl">
-            <View className="relative mb-md">
+            <View className="relative mb-md items-center justify-center">
+              {/* Gradient halo behind the avatar (primary → secondary) */}
+              <LinearGradient
+                colors={[tokens.primary, tokens.secondary]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={{
+                  position: 'absolute',
+                  left: -20,
+                  top: -20,
+                  width: 136,
+                  height: 136,
+                  borderRadius: 68,
+                  shadowColor: tokens.primary,
+                  shadowOpacity: 0.35,
+                  shadowRadius: 16,
+                  shadowOffset: { width: 0, height: 6 },
+                  elevation: 8,
+                }}
+              />
               <View className="w-24 h-24 rounded-full border-4 border-white shadow-md overflow-hidden bg-surface-alt items-center justify-center">
                 {profile?.avatar_url ? (
                   <Image source={{ uri: profile.avatar_url }} className="w-full h-full object-cover" />
@@ -265,7 +284,7 @@ export default function ProfileScreen() {
                 >
                   <View className="flex-row items-center gap-md">
                     <Trash2 size={20} color={tokens.pass} />
-                    <Text className="font-inter-semibold text-body text-pass">Unpair Relationship</Text>
+                    <Text className="font-inter-semibold text-body text-pass">Unpair Connection</Text>
                   </View>
                 </Pressable>
               ) : (
@@ -287,12 +306,12 @@ export default function ProfileScreen() {
             <Text className="font-inter-bold text-overline text-text-subtle uppercase px-md mb-xs">Legal</Text>
             <View className="rounded-2xl border border-border bg-surface overflow-hidden shadow-sm">
               <Pressable
-                onPress={() => Alert.alert('About RelationshipOS', 'v1.0.0\n\nBuilt with ❤️ for couples to explore, share, and cherish moments together.')}
+                onPress={() => Alert.alert('About', 'v1.0.0\n\nBuilt with ❤️ for couples to explore, share, and cherish moments together.')}
                 className="flex-row items-center justify-between p-base active:bg-surface-alt transition-colors"
               >
                 <View className="flex-row items-center gap-md">
                   <Info size={20} color={tokens.primary} />
-                  <Text className="font-inter text-body text-text">About About RelationshipOS</Text>
+                  <Text className="font-inter text-body text-text">About</Text>
                 </View>
                 <View className="flex-row items-center gap-xxs">
                   <Text className="font-inter text-caption text-text-subtle">v1.0.0</Text>
