@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { logger } from '../logger';
 import type { DailySnapRow } from '../database.types';
-import { getSignedMemoryUrl } from '../storage';
+import { getSignedMemoryUrl, MAX_UPLOAD_BYTES } from '../storage';
 
 export const dailySnapKeys = {
   byCouple: (coupleId: string | undefined) => ['daily_snaps', coupleId] as const,
@@ -63,7 +63,7 @@ export function validateSnapImage(fileUri: string | undefined | null): string | 
 
 // Fetch all snaps that have not exceeded their view limits yet for this couple
 async function fetchActiveSnaps(coupleId: string): Promise<DailySnapRow[]> {
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from('daily_snaps')
     .select('*')
     .eq('couple_id', coupleId)
@@ -74,21 +74,14 @@ async function fetchActiveSnaps(coupleId: string): Promise<DailySnapRow[]> {
   return (data ?? []) as DailySnapRow[];
 }
 
-// Increment views on a snap. If limit reached, soft delete it
-async function viewSnap(id: string, currentViews: number, limit: number): Promise<void> {
-  const nextViews = currentViews + 1;
-  const updates: Partial<DailySnapRow> = { views_count: nextViews };
-
-  if (nextViews >= limit) {
-    updates.deleted_at = new Date().toISOString();
-  }
-
-  const { error } = await (supabase as any)
-    .from('daily_snaps')
-    .update(updates)
-    .eq('id', id);
-
+// Increment views on a snap via the definer view_daily_snap() RPC (0020). The
+// RPC enforces couple scoping, never lets the sender consume their own views,
+// and returns TRUE once the snap is fully viewed (view_mode once/twice) so the
+// client can hard-delete the storage file instead of leaving soft-orphans.
+async function viewSnapRpc(snapId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('view_daily_snap', { p_snap_id: snapId });
   if (error) throw error;
+  return (data as boolean) ?? false;
 }
 
 async function createDailySnap(
@@ -118,6 +111,12 @@ async function createDailySnap(
     xhr.send(null);
   });
 
+  // Upload abuse guard: reject oversized files before they hit the network
+  // (server-side size/MIME enforcement is a manual task — see MANUAL_TASKS.md).
+  if (blob.size > MAX_UPLOAD_BYTES) {
+    throw new Error('Image is too large (max 10 MB). Choose a smaller photo.');
+  }
+
   // Authoritative datatype check. The blob's reported MIME (OS-provided)
   // wins when present; otherwise we trust a known image extension. Anything
   // that is clearly not an image is rejected before upload.
@@ -142,7 +141,7 @@ async function createDailySnap(
 
   if (uploadErr) throw uploadErr;
 
-  const { data: row, error: insertErr } = await (supabase as any)
+  const { data: row, error: insertErr } = await supabase
     .from('daily_snaps')
     .insert({
       couple_id: coupleId,
@@ -193,7 +192,8 @@ export function useActiveSnaps(coupleId: string | undefined, userId: string | un
       return resolved as DailySnapWithUrl[];
     },
     enabled: !!coupleId && !!userId,
-    staleTime: 10_000,
+    // 60s instead of 10s: signing URLs on every 10s refetch was pure churn.
+    staleTime: 60_000,
   });
 }
 
@@ -222,8 +222,15 @@ export function useViewDailySnap(coupleId: string | undefined) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, currentViews, limit }: { id: string; currentViews: number; limit: number }) =>
-      viewSnap(id, currentViews, limit),
+    mutationFn: async ({ id, mediaPath }: { id: string; mediaPath?: string | null }) => {
+      const fullyViewed = await viewSnapRpc(id);
+      if (fullyViewed && mediaPath) {
+        // Hard-delete the storage object once the snap is fully consumed —
+        // previously the file lingered forever (soft-delete only).
+        await supabase.storage.from('daily-snaps').remove([mediaPath]).catch(() => {});
+      }
+      return fullyViewed;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: dailySnapKeys.byCouple(coupleId) });
     },

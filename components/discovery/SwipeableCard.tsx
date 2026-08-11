@@ -42,6 +42,8 @@ interface SwipeableCardProps {
   place: Place;
   onSwipe: (decision: 'like' | 'pass') => void;
   onInfoPress?: () => void;
+  /** Fired the moment the user touches the card (used to dismiss the tutorial overlay). */
+  onInteract?: () => void;
 }
 
 /**
@@ -59,7 +61,7 @@ export interface SwipeableCardHandle {
  * Detail no longer opens on tap — use the (i) button (onInfoPress) instead.
  */
 export const SwipeableCard = forwardRef<SwipeableCardHandle, SwipeableCardProps>(
-  function SwipeableCard({ place, onSwipe, onInfoPress }: SwipeableCardProps, ref: Ref<SwipeableCardHandle>) {
+  function SwipeableCard({ place, onSwipe, onInfoPress, onInteract }: SwipeableCardProps, ref: Ref<SwipeableCardHandle>) {
   const { tokens } = useTheme();
 
   const translateX = useSharedValue(0);
@@ -72,6 +74,10 @@ export const SwipeableCard = forwardRef<SwipeableCardHandle, SwipeableCardProps>
 
   const panGesture = Gesture.Pan()
     .activateAfterLongPress(0) // respond immediately — no delay
+    .onStart(() => {
+      'worklet';
+      if (onInteract) runOnJS(onInteract)();
+    })
     .onUpdate(({ translationX, translationY }) => {
       'worklet';
       translateX.value = translationX;
@@ -147,7 +153,28 @@ export const SwipeableCard = forwardRef<SwipeableCardHandle, SwipeableCardProps>
 
   return (
     <GestureDetector gesture={panGesture}>
-      <Animated.View style={[styles.cardWrapper, animatedStyle]}>
+      <Animated.View
+        style={[styles.cardWrapper, animatedStyle]}
+        // Keep a non-gesture a11y path — the visible Like/Pass buttons were
+        // removed, so screen-reader users activate these custom actions instead.
+        accessibilityActions={[
+          { name: 'like', label: 'Like — save to wishlist' },
+          { name: 'pass', label: 'Pass — not interested' },
+        ]}
+        onAccessibilityAction={(e) => {
+          const action = e.nativeEvent.actionName;
+          if (action === 'like' || action === 'pass') {
+            onInteract?.();
+            // Same fly-out as the programmatic swipe below.
+            const dir = action === 'like' ? 1 : -1;
+            translateX.value = withTiming(dir * 900, FLY_OUT_CONFIG);
+            translateY.value = withTiming(translateY.value + dir * 200, FLY_OUT_CONFIG);
+            rotation.value = withTiming(dir * 30, FLY_OUT_CONFIG);
+            triggerSuccessHaptic();
+            onSwipe(action);
+          }
+        }}
+      >
         {/* LIKE stamp — top-left, rotated */}
         <Animated.View
           style={[styles.stamp, styles.likeStamp, likeStampStyle]}

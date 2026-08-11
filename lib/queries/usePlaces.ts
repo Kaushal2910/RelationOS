@@ -26,5 +26,8 @@ export function usePlaces() {
   return useQuery({
     queryKey: placesKeys.all,
     queryFn: fetchPlaces,
+    // Places change rarely — cache aggressively to avoid refetching the whole
+    // catalog on every search screen visit.
+    staleTime: 5 * 60_000,
   });
 }

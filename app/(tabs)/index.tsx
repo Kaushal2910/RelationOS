@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
-import { View, Text, Pressable, ScrollView, ActivityIndicator, Image, Alert, Modal } from 'react-native';
+import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, Modal } from 'react-native';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Heart, Calendar, Camera, User, Flame, Compass, ArrowRight, Star, Coffee, Sparkles, Eye, ClipboardList } from 'lucide-react-native';
@@ -14,6 +15,7 @@ import { useActiveSnaps, useViewDailySnap, DailySnapWithUrl } from '../../lib/qu
 import { getSignedMemoryUrl } from '../../lib/storage';
 import { differenceInDays, parseISO, format, subDays } from 'date-fns';
 import { logger } from '../../lib/logger';
+import { Skeleton } from '../../components/ui/Skeleton';
 
 /**
  * Stitch-inspired Home/Dashboard Screen.
@@ -97,16 +99,19 @@ export default function DashboardScreen() {
     }
   }, [recentMemories]);
 
-  // Streak Calculation
+  // Streak Calculation — uses last_streak_date (the real couples column;
+  // the old hand-written types stub named it last_snap_at, which made the
+  // streak read undefined and always render 0 — fixed by the regenerated
+  // database.types.ts).
   const streak = useMemo(() => {
-    if (!couple?.last_snap_at) return 0;
+    if (!couple?.last_streak_date) return 0;
     try {
-      const days = differenceInDays(new Date(), parseISO(couple.last_snap_at));
+      const days = differenceInDays(new Date(), parseISO(couple.last_streak_date));
       return days <= 1 ? (couple.streak_count || 0) : 0;
     } catch {
       return 0;
     }
-  }, [couple?.last_snap_at, couple?.streak_count]);
+  }, [couple?.last_streak_date, couple?.streak_count]);
 
   const handleStreakPress = () => {
     if (!coupleId) {
@@ -125,12 +130,10 @@ export default function DashboardScreen() {
     if (partnerSnap) {
       // Reveal the partner's snap
       setViewingSnap(partnerSnap);
-      // Increment views count in backend
-      viewSnap({
-        id: partnerSnap.id,
-        currentViews: partnerSnap.views_count,
-        limit: partnerSnap.view_mode === 'once' ? 1 : 2,
-      });
+      // Increment views server-side via the definer RPC (couple-scoped, sender-
+      // aware). The RPC returns true when fully viewed, so the mutation also
+      // hard-deletes the storage file (no more soft-orphan accumulation).
+      viewSnap({ id: partnerSnap.id, mediaPath: partnerSnap.media_path });
       return;
     }
 
@@ -165,8 +168,6 @@ export default function DashboardScreen() {
     }
   };
 
-  const isLoading = isLoadingProfile || isLoadingCouple || isLoadingPartner || isLoadingNextDate || isLoadingLatestMemory || isLoadingSnaps;
-
   if (profileErr) {
     return (
       <View className="flex-1 items-center justify-center p-base bg-bg" style={{ paddingTop: insets.top }}>
@@ -185,7 +186,7 @@ export default function DashboardScreen() {
         <View className="flex-1 bg-black justify-center items-center p-base">
           {viewingSnap?.signedUrl ? (
             <View className="w-full aspect-[4/5] rounded-2xl overflow-hidden relative">
-              <Image source={{ uri: viewingSnap.signedUrl }} className="w-full h-full" style={{ resizeMode: 'cover' }} />
+              <Image source={{ uri: viewingSnap.signedUrl }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
               {viewingSnap.caption && (
                 <View className="absolute bottom-base left-base right-base bg-black/60 p-base rounded-xl">
                   <Text className="text-white text-center font-inter italic">
@@ -207,30 +208,35 @@ export default function DashboardScreen() {
         </View>
       </Modal>
 
-      {isLoading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color={tokens.primary} />
-        </View>
-      ) : (
-        <ScrollView
-          className="flex-1"
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 20, paddingBottom: insets.bottom + 100 }}
-          showsVerticalScrollIndicator={false}
-        >
+      {/* Skeleton-first: the ScrollView mounts immediately and each section
+          renders its own skeleton while its query resolves (no all-queries
+          gate — the dashboard no longer blocks render). */}
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 20, paddingBottom: insets.bottom + 100 }}
+        showsVerticalScrollIndicator={false}
+      >
           {/* User Greeting & Avatar Section (Top) */}
           <View className="flex-row items-center justify-between mb-lg">
+            {isLoadingProfile ? (
+              <View className="gap-sm">
+                <Skeleton className="h-7 w-40 rounded-md" />
+                <Skeleton className="h-4 w-32 rounded-md" />
+              </View>
+            ) : (
             <View className="space-y-1">
               <Text className="font-inter-bold text-h2 text-text">
                 Hi {profile?.display_name?.split(' ')[0] ?? 'Lovebird'},
               </Text>
               <Text className="font-inter text-label text-text-subtle">Ready for your next date?</Text>
             </View>
+            )}
 
             {/* Overlapping Avatars */}
             <View className="flex-row items-center h-12 w-20 relative">
               <View className="absolute right-0 h-12 w-12 rounded-full border-2 border-white overflow-hidden bg-surface-alt shadow-sm">
                 {partner?.avatar_url ? (
-                  <Image source={{ uri: partner.avatar_url }} className="w-full h-full object-cover" />
+                  <Image source={{ uri: partner.avatar_url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
                 ) : (
                   <View className="w-full h-full items-center justify-center bg-primary-soft">
                     <User size={18} color={tokens.primary} />
@@ -239,7 +245,7 @@ export default function DashboardScreen() {
               </View>
               <View className="absolute left-0 h-12 w-12 rounded-full border-2 border-white overflow-hidden bg-surface-alt shadow-sm z-10">
                 {profile?.avatar_url ? (
-                  <Image source={{ uri: profile.avatar_url }} className="w-full h-full object-cover" />
+                  <Image source={{ uri: profile.avatar_url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
                 ) : (
                   <View className="w-full h-full items-center justify-center bg-secondary-soft">
                     <User size={18} color={tokens.secondary} />
@@ -266,7 +272,7 @@ export default function DashboardScreen() {
                         transform: [{ rotate: rotations[index % rotations.length] }],
                       }}
                     >
-                      <Image source={{ uri: url }} className="w-full h-full object-cover" />
+                      <Image source={{ uri: url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
                     </View>
                   );
                 })}
@@ -308,14 +314,22 @@ export default function DashboardScreen() {
           {/* Upcoming Date Card */}
           <View className="mb-lg">
             <Text className="font-inter-bold text-overline text-text-subtle uppercase px-md mb-xs">Upcoming Date</Text>
-            {nextDate ? (
+            {isLoadingNextDate ? (
+              <View className="bg-surface rounded-2xl overflow-hidden border border-border shadow-sm">
+                <Skeleton className="aspect-[16/9] w-full" />
+                <View className="p-base gap-sm">
+                  <Skeleton className="h-4 w-24 rounded-md" />
+                  <Skeleton className="h-5 w-2/3 rounded-md" />
+                </View>
+              </View>
+            ) : nextDate ? (
               <Pressable
                 onPress={() => nextDate.place_id && router.push(`/(tabs)/place-detail/${nextDate.place_id}` as any)}
                 className="bg-surface rounded-2xl overflow-hidden border border-border shadow-sm active:scale-[0.98] transition-transform duration-200"
               >
                 <View className="aspect-[16/9] w-full bg-surface-alt relative">
                   {nextDate.place?.cover_url ? (
-                    <Image source={{ uri: nextDate.place.cover_url }} className="w-full h-full object-cover" />
+                    <Image source={{ uri: nextDate.place.cover_url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
                   ) : (
                     <View className="w-full h-full bg-surface-alt justify-center items-center relative overflow-hidden">
                       {/* Stylized high-fidelity hybrid vector map background lines */}
@@ -396,14 +410,23 @@ export default function DashboardScreen() {
           {/* Latest Memory Card */}
           <View className="mb-lg">
             <Text className="font-inter-bold text-overline text-text-subtle uppercase px-md mb-xs">Latest Memory</Text>
-            {latestMemory ? (
+            {isLoadingLatestMemory ? (
+              <View className="bg-surface rounded-2xl p-base border border-border flex-row gap-base shadow-sm">
+                <Skeleton className="h-24 w-24 rounded-xl" />
+                <View className="flex-1 gap-sm justify-center">
+                  <Skeleton className="h-3 w-20 rounded-pill" />
+                  <Skeleton className="h-4 w-3/4 rounded-md" />
+                  <Skeleton className="h-3 w-1/2 rounded-md" />
+                </View>
+              </View>
+            ) : latestMemory ? (
               <Pressable
                 onPress={() => router.push(`/(tabs)/memory/${latestMemory.id}` as any)}
                 className="bg-surface rounded-2xl p-base border border-border flex-row gap-base shadow-sm active:scale-[0.98] transition-transform duration-200"
               >
                 <View className="h-24 w-24 rounded-xl overflow-hidden bg-surface-alt items-center justify-center flex-shrink-0">
                   {memoryUrl ? (
-                    <Image source={{ uri: memoryUrl }} className="w-full h-full object-cover" />
+                    <Image source={{ uri: memoryUrl }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
                   ) : (
                     <Camera size={28} color={tokens.textMuted} />
                   )}
@@ -441,6 +464,25 @@ export default function DashboardScreen() {
 
           {/* Stats & CTA Bento Section */}
           <View className="flex-row gap-base mb-lg">
+            {isLoadingCouple || isLoadingSnaps ? (
+              <>
+                <View className="flex-1 bg-surface-alt border border-border rounded-2xl p-base aspect-square justify-between">
+                  <Skeleton className="h-10 w-10 rounded-full" />
+                  <View className="gap-sm">
+                    <Skeleton className="h-8 w-14 rounded-md" />
+                    <Skeleton className="h-3 w-20 rounded-pill" />
+                  </View>
+                </View>
+                <View className="flex-1 bg-surface-alt border border-border rounded-2xl p-base aspect-square justify-between">
+                  <Skeleton className="h-10 w-10 rounded-full" />
+                  <View className="gap-sm">
+                    <Skeleton className="h-4 w-24 rounded-md" />
+                    <Skeleton className="h-3 w-16 rounded-pill" />
+                  </View>
+                </View>
+              </>
+            ) : (
+              <>
             {/* Streak Card */}
             <Pressable
               onPress={handleStreakPress}
@@ -497,6 +539,8 @@ export default function DashboardScreen() {
                 </View>
               </View>
             </Pressable>
+              </>
+            )}
           </View>
 
           {/* Start Swiping CTA */}
@@ -512,8 +556,7 @@ export default function DashboardScreen() {
               <ArrowRight size={22} color="#ffffff" />
             </View>
           </Pressable>
-        </ScrollView>
-      )}
+      </ScrollView>
     </View>
   );
 }

@@ -1,11 +1,8 @@
-import { useState, useEffect } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useEffect } from 'react';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SlidersHorizontal } from 'lucide-react-native';
 import { DeckStack } from '../../components/discovery/DeckStack';
-import { FilterSheet } from '../../components/discovery/FilterSheet';
 import { MatchOverlay } from '../../components/discovery/MatchOverlay';
-import { useTheme } from '../../theme/useTheme';
 import { useSessionStore } from '../../stores/session';
 import { useProfile } from '../../lib/queries/useProfile';
 import { useDiscoveryStore } from '../../stores/discovery';
@@ -13,14 +10,14 @@ import { supabase } from '../../lib/supabase';
 import type { Place } from '../../types/place';
 
 /**
- * Discover screen (P3). Swipe deck with 1-card-at-a-time drag, like/pass,
- * and 3-card stack depth. Filters are in a bottom sheet. Subscribes to
- * wishlist Realtime so we detect mutual matches and show the MatchOverlay.
+ * Discover screen. Swipe deck with 1-card-at-a-time drag, like/pass, and
+ * 3-card stack depth. An auto-playing gesture hint teaches new users how to
+ * swipe (the deck itself has no visible buttons — the gesture is the UI).
+ * Subscribes to wishlist Realtime so we detect mutual matches and show the
+ * MatchOverlay.
  */
 export default function DiscoverScreen() {
   const insets = useSafeAreaInsets();
-  const { tokens } = useTheme();
-  const [filterVisible, setFilterVisible] = useState(false);
   const userId = useSessionStore((s) => s.session?.user.id);
   const { data: profile } = useProfile(userId);
   const coupleId = profile?.couple_id;
@@ -70,15 +67,10 @@ export default function DiscoverScreen() {
     <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
       {/* Header */}
       <View className="flex-row items-center justify-between px-base pb-sm pt-sm">
-        <Text className="font-inter-bold text-h1 text-text">Discover</Text>
-        <Pressable
-          onPress={() => setFilterVisible(true)}
-          accessibilityRole="button"
-          accessibilityLabel="Filters"
-          className="min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-surface-alt"
-        >
-          <SlidersHorizontal size={20} color={tokens.textMuted} />
-        </Pressable>
+        <View>
+          <Text className="font-inter-bold text-h1 text-text">Discover</Text>
+          <Text className="font-inter text-caption text-text-muted">Swipe to find your next date spot</Text>
+        </View>
       </View>
 
       {/* Deck */}
@@ -86,9 +78,6 @@ export default function DiscoverScreen() {
 
       {/* Match celebration overlay */}
       <MatchOverlay />
-
-      {/* Filter bottom sheet */}
-      <FilterSheet visible={filterVisible} onClose={() => setFilterVisible(false)} />
     </View>
   );
 }

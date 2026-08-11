@@ -88,7 +88,7 @@ export default function OnboardingProfileScreen() {
         onPress={onSubmit}
         loading={updateProfile.isPending}
       />
-      <Button label="Sign out" variant="ghost" onPress={() => signOut()} />
+      <Button label="Sign out" variant="ghost" onPress={() => signOut().catch(() => { /* best-effort; cache already cleared */ })} />
     </View>
   );
 }

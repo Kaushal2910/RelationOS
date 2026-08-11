@@ -38,7 +38,7 @@ export default function WishlistScreen() {
     refetch,
     isRefetching,
   } = useWishlistForUser(userId);
-  const { mutate: removePlace } = useRemoveWishlistPlace(userId);
+  const { mutate: removePlace, isPending: isRemoving, variables: removingPlaceId } = useRemoveWishlistPlace(userId);
 
   const matchCount = items?.filter((i) => i.both_liked).length ?? 0;
 
@@ -74,7 +74,12 @@ export default function WishlistScreen() {
         {
           text: 'Remove',
           style: 'destructive',
-          onPress: () => removePlace(placeId),
+          onPress: () =>
+            removePlace(placeId, {
+              // Optimistic removal rolled back by the hook; tell the user why
+              // the place is back.
+              onError: () => Alert.alert('Could not remove', 'Check your connection and try again.'),
+            }),
         },
       ]
     );
@@ -131,7 +136,13 @@ export default function WishlistScreen() {
         <FlatList
           data={items}
           keyExtractor={(i) => i.id}
-          renderItem={({ item }) => <WishlistCard item={item} onRemove={handleRemove} />}
+          renderItem={({ item }) => (
+            <WishlistCard
+              item={item}
+              onRemove={handleRemove}
+              removing={isRemoving && removingPlaceId === item.place_id}
+            />
+          )}
           contentContainerStyle={{
             paddingHorizontal: 16,
             paddingTop: 8,
@@ -146,7 +157,15 @@ export default function WishlistScreen() {
   );
 }
 
-function WishlistCard({ item, onRemove }: { item: WishlistItem; onRemove: (placeId: string) => void }) {
+function WishlistCard({
+  item,
+  onRemove,
+  removing = false,
+}: {
+  item: WishlistItem;
+  onRemove: (placeId: string) => void;
+  removing?: boolean;
+}) {
   const { tokens } = useTheme();
   const router = useRouter();
   const place = item.place;
@@ -252,11 +271,15 @@ function WishlistCard({ item, onRemove }: { item: WishlistItem; onRemove: (place
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Remove ${place.name} from wishlist`}
+            disabled={removing}
             onPress={(e) => {
               e.stopPropagation();
-              onRemove(place.id);
+              if (!removing) onRemove(place.id);
             }}
-            className="h-11 w-11 rounded-full bg-surface-alt border border-border items-center justify-center active:scale-90"
+            className={[
+              'h-11 w-11 rounded-full bg-surface-alt border border-border items-center justify-center active:scale-90',
+              removing ? 'opacity-50' : '',
+            ].join(' ')}
           >
             <Trash2 size={16} color={tokens.pass} />
           </Pressable>

@@ -7,9 +7,13 @@
  * Sensitive fields (email, phone, token, password) are redacted from
  * error messages and context objects before serialization.
  *
- * ponytail: In production, swap the write() body to ship lines to
- * Sentry / DataDog / a sidecar. The interface stays the same.
+ * Remote reporting: `error()` also forwards the same (already-redacted) entry to
+ * lib/errorReporting.ts, which batches inserts into the `error_logs` Supabase
+ * table (migration 0021) — a free in-stack replacement for the removed (paid)
+ * Sentry integration. info/warn/debug stay console-only.
  */
+
+import { reportRemoteError, type ErrorLogEntry } from './errorReporting';
 
 type LogData = Record<string, unknown> | undefined;
 
@@ -38,8 +42,8 @@ function redact(obj: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
-function serialize(level: string, msg: string, data?: LogData, err?: unknown): string {
-  const entry: Record<string, unknown> = { level, msg, ts: Date.now() };
+function buildEntry(level: string, msg: string, data?: LogData, err?: unknown): ErrorLogEntry {
+  const entry: ErrorLogEntry = { level, msg, ts: Date.now() };
   if (data) entry.data = redact(data);
   if (err instanceof Error) {
     entry.error = { message: scrub(err.message), name: err.name };
@@ -48,20 +52,27 @@ function serialize(level: string, msg: string, data?: LogData, err?: unknown): s
   } else if (err !== undefined) {
     entry.error = String(err);
   }
-  return JSON.stringify(entry);
+  return entry;
 }
 
 export const logger = {
   info(msg: string, data?: LogData): void {
-    console.log(serialize('info', msg, data));
+    console.log(JSON.stringify(buildEntry('info', msg, data)));
   },
   warn(msg: string, data?: LogData): void {
-    console.warn(serialize('warn', msg, data));
+    console.warn(JSON.stringify(buildEntry('warn', msg, data)));
   },
   error(msg: string, err?: unknown, data?: LogData): void {
-    console.error(serialize('error', msg, data, err));
+    const entry = buildEntry('error', msg, data, err);
+    console.error(JSON.stringify(entry));
+    try {
+      // Fire-and-forget remote reporting — never blocks, never breaks the app.
+      reportRemoteError(entry);
+    } catch {
+      // Reporting is best-effort; the console line above already fired.
+    }
   },
   debug(msg: string, data?: LogData): void {
-    if (__DEV__) console.log(serialize('debug', msg, data));
+    if (__DEV__) console.log(JSON.stringify(buildEntry('debug', msg, data)));
   },
 };

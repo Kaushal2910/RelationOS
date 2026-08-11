@@ -48,10 +48,8 @@ export function useUpdateProfile(userId: string | undefined) {
       };
       const { error } = await supabase
         .from('profiles')
-        // Cast: the hand-written database.types stub doesn't fully satisfy supabase-js's
-        // write generics (they resolve to `never`). Payload is correct at runtime; drop the
-        // cast once we swap in generated types via `supabase gen types typescript`.
-        .update(updates as never)
+        // Generated types (database.types.ts) now satisfy the write generics.
+        .update(updates)
         .eq('id', userId as string);
       if (error) throw error;
     },
@@ -109,15 +107,18 @@ export function usePartnerProfile(userId: string | undefined, coupleId: string |
   });
 }
 
-/** Unpair from the current partner. Sets couple_id to null on self profile. */
+/**
+ * Unpair from the current partner. Must go through the definer unpair_me()
+ * RPC (migration 0020): 0012's profiles with-check blocks a direct
+ * couple_id=null update (null is distinct from the current couple id), so the
+ * old client-side update always failed with an RLS error. The 0011 trigger
+ * then nullifies the partner's couple_id and resets the couple row.
+ */
 export function useUnpair(userId: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ couple_id: null } as never)
-        .eq('id', userId as string);
+      const { error } = await supabase.rpc('unpair_me');
       if (error) throw error;
     },
     onSuccess: () => {

@@ -1,15 +1,15 @@
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { X, Heart } from 'lucide-react-native';
+import { Alert, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, withSpring, useSharedValue } from 'react-native-reanimated';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { SwipeableCard, type SwipeableCardHandle } from './SwipeableCard';
+import { SwipeableCard } from './SwipeableCard';
 import { PlaceCardBody } from './PlaceCard';
 import { PlaceCardSkeleton } from '../ui/Skeleton';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorState } from '../ui/ErrorState';
+import { GestureHint } from './GestureHint';
 import { useTheme } from '../../theme/useTheme';
 import { useSessionStore } from '../../stores/session';
 import { useDeck, deckKeys } from '../../lib/queries/useDeck';
@@ -19,11 +19,13 @@ import type { Place } from '../../types/place';
 import type { SwipeDecision } from '../../lib/database.types';
 
 /**
- * Full Discover swipe deck. Queries the filtered deck, renders a 3-card
- * stack (active draggable card + 2 static behind-cards for depth), cycles
- * through the queue on each swipe, and records each decision to Supabase.
- * Realtime match-detection subscription is wired here (Phase 4 adds the
- * MatchOverlay trigger — the store's pendingMatch is the bridge).
+ * Full Discover swipe deck. Queries the deck, renders a 3-card stack (active
+ * draggable card + 2 static behind-cards for depth), cycles through the queue
+ * on each swipe, and records each decision to Supabase.
+ *
+ * There are no visible Like/Pass buttons — the swipe gesture IS the UI. A
+ * `GestureHint` overlay auto-plays right/left swipe demos for new users and
+ * dismisses itself on the first interaction.
  */
 export function DeckStack() {
   const { tokens } = useTheme();
@@ -38,19 +40,17 @@ export function DeckStack() {
     moods: filters.moods,
     priceLevel: filters.priceLevel,
   });
-  const { data: profile } = { data: null }; // placeholder — profile comes from AuthGate parent
 
   // Index into the deck array. Loops back to 0 when exhausted so the
   // small seed deck (5 places) cycles for testing.
   const [currentIndex, setCurrentIndex] = useState(0);
-  // Handle for the active card so the accessible Like/Pass buttons can drive
-  // the same fly-out animation as the drag gesture.
-  const activeCardRef = useRef<SwipeableCardHandle>(null);
   // Swipe counter — bumps on every swipe so the active card remounts fresh
   // (its shared translate value resets to 0). Without this, when the deck
   // cycles back to a place we already saw, React reuses the component and
   // the card stays stuck off-screen.
   const [swipeCount, setSwipeCount] = useState(0);
+  // Gesture tutorial overlay — hides forever once the user starts swiping.
+  const [showHint, setShowHint] = useState(true);
 
   const safePlaces = places ?? [];
   const count = safePlaces.length;
@@ -58,9 +58,9 @@ export function DeckStack() {
   const { height: screenHeight, width: screenWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
-  // Deduct Top Inset + Header (56px) + Tabs (49px) + Like/Pass row (≈72px)
-  // + bottom/top padding (48px)
-  const maxAvailableHeight = screenHeight - insets.top - insets.bottom - 225;
+  // Deduct Top Inset + Header (≈64px) + Tabs (49px) + bottom padding (32px).
+  // (No Like/Pass button row anymore — the swipe gesture replaced it.)
+  const maxAvailableHeight = screenHeight - insets.top - insets.bottom - 145;
   const maxAvailableWidth = screenWidth - 32; // px-base on each side
 
   let cardHeight = maxAvailableWidth * (4 / 3);
@@ -93,9 +93,6 @@ export function DeckStack() {
   };
 
   const advanceDeck = useCallback(() => {
-    // Animate the middle background card up to the active position while the
-    // flown-out top card unmounts, then advance the index so a fresh card
-    // takes the active slot.
     setCurrentIndex((prev) => (prev + 1) % count);
     setSwipeCount((c) => c + 1);
     // Reset background shared values back to their resting positions after the swap.
@@ -105,17 +102,39 @@ export function DeckStack() {
     bg2TranslateY.value = 24;
   }, [count, bg1Scale, bg1TranslateY, bg2Scale, bg2TranslateY]);
 
+  // Optimistic lock: one swipe at a time. Prevents double-swipes from firing
+  // twice when the user flicks fast (the card remounts on advance).
+  const swipeInFlight = useRef(false);
+
   const handleSwipe = useCallback(
-    async (decision: SwipeDecision) => {
+    (decision: SwipeDecision) => {
       const place = safePlaces[currentIndex];
-      if (!place || !userId) return;
-      try {
-        await recordSwipe(userId, place.id, decision);
-      } catch {
-        // Swallow — deck cycle continues regardless.
-      }
-      qc.invalidateQueries({ queryKey: deckKeys.filtered(userId, filters.city, filters.moods, filters.priceLevel) });
+      if (!place || !userId || swipeInFlight.current) return;
+      swipeInFlight.current = true;
+
+      // The user has proven they know the gesture — drop the tutorial for good.
+      setShowHint(false);
+
+      // Optimistic UI: advance the deck instantly, record the swipe in the
+      // background. On failure the deck refetches — the unswiped place comes
+      // back — and the user gets an alert instead of a dead tap.
       advanceDeck();
+
+      recordSwipe(userId, place.id, decision)
+        .then(() => {
+          qc.invalidateQueries({
+            queryKey: deckKeys.filtered(userId, filters.city, filters.moods, filters.priceLevel),
+          });
+        })
+        .catch(() => {
+          qc.invalidateQueries({
+            queryKey: deckKeys.filtered(userId, filters.city, filters.moods, filters.priceLevel),
+          });
+          Alert.alert('Could not save swipe', 'Check your connection and try again.');
+        })
+        .finally(() => {
+          swipeInFlight.current = false;
+        });
     },
     [currentIndex, safePlaces, userId, qc, filters, advanceDeck]
   );
@@ -203,42 +222,17 @@ export function DeckStack() {
         <Animated.View style={[styles.activeCard, { zIndex: 30 }]}>
           <SwipeableCard
             key={`${active.id}-${swipeCount}`}
-            ref={activeCardRef}
             place={active}
             onSwipe={handleSwipe}
+            onInteract={() => setShowHint(false)}
             onInfoPress={() => router.push(`/(tabs)/place-detail/${active.id}` as never)}
           />
         </Animated.View>
-      </View>
 
-      {/* Accessible Like/Pass buttons — gesture isn't the only input path (a11y) */}
-      <View
-        className="flex-row items-center justify-center"
-        style={{ gap: 28, marginTop: 18 }}
-      >
-        <Pressable
-          onPress={() => activeCardRef.current?.swipe('pass')}
-          accessibilityRole="button"
-          accessibilityLabel="Pass — not interested"
-          className="h-14 w-14 items-center justify-center rounded-full border-2 border-border bg-surface active:scale-90"
-        >
-          <X size={26} color={tokens.pass} />
-        </Pressable>
-        <Pressable
-          onPress={() => activeCardRef.current?.swipe('like')}
-          accessibilityRole="button"
-          accessibilityLabel="Like — save to wishlist"
-          className="h-14 w-14 items-center justify-center rounded-full bg-like active:scale-90"
-          style={{
-            shadowColor: tokens.like,
-            shadowOpacity: 0.35,
-            shadowRadius: 10,
-            shadowOffset: { width: 0, height: 2 },
-            elevation: 4,
-          }}
-        >
-          <Heart size={26} color="#FFFFFF" fill="#FFFFFF" />
-        </Pressable>
+        {/* Gesture tutorial — auto-plays over the card, dismisses on first touch */}
+        {showHint ? (
+          <GestureHint travel={Math.round(cardWidth * 0.42)} onFinished={() => setShowHint(false)} />
+        ) : null}
       </View>
     </View>
   );
@@ -261,9 +255,5 @@ const styles = StyleSheet.create({
   },
   behindCard: {
     ...StyleSheet.absoluteFill,
-    // Opacity controlled by NativeWind class on the wrapper isn't possible here;
-    // the Animated.View uses absoluteFill. Opacity is set via the animated style
-    // or inline. For static opacity, we rely on the deck's visual depth from
-    // scale+translateY alone — the PlaceCardBody's shadow handles separation.
   },
 });

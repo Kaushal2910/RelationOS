@@ -1,11 +1,13 @@
 import { useState, useRef } from 'react';
-import { View, Text, Image, Pressable, ScrollView, ActivityIndicator, Alert, Animated } from 'react-native';
+import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, Animated } from 'react-native';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { TextField } from '../../../components/ui/TextField';
 import { Button } from '../../../components/ui/Button';
 import { useSendDailySnap, validateSnapImage } from '../../../lib/queries/useDailySnaps';
+import { resizeIfNeeded } from '../../../lib/imageResize';
 import { useSessionStore } from '../../../stores/session';
 import { useProfile } from '../../../lib/queries/useProfile';
 import { useTheme } from '../../../theme/useTheme';
@@ -29,7 +31,7 @@ export default function SnapPreviewScreen() {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.5)).current;
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!uri || !userId || !coupleId) {
       Alert.alert('Error', 'Missing required photo or pairing session context.');
       return;
@@ -42,10 +44,13 @@ export default function SnapPreviewScreen() {
       return;
     }
 
+    // Downscale the camera shot to <=1600px before upload (cost hardening).
+    const resizedUri = await resizeIfNeeded(uri);
+
     sendSnap(
       {
         senderId: userId,
-        fileUri: uri,
+        fileUri: resizedUri,
         caption: caption.trim() || null,
         viewMode,
       },
@@ -114,7 +119,7 @@ export default function SnapPreviewScreen() {
       >
         {/* Preview Frame */}
         <View className="w-full aspect-[4/5] rounded-2xl overflow-hidden bg-surface-alt border border-border shadow-sm mb-base relative">
-          <Image source={{ uri }} className="w-full h-full" style={{ resizeMode: 'cover' }} />
+          <Image source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
           <View className="absolute bottom-base left-base right-base bg-black/60 p-sm rounded-xl">
             <Text className="text-white text-center font-inter italic">
               {caption.trim() ? `"${caption}"` : 'Send a romantic moment...'}

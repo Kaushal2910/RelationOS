@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { View, Text, ScrollView, Image, Alert, ActivityIndicator, Pressable } from 'react-native';
+import { View, Text, ScrollView, Alert, ActivityIndicator, Pressable } from 'react-native';
+import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,6 +10,7 @@ import { useMemoryById, useUpdateMemory, useDeleteMemory, memoryKeys } from '../
 import { usePartnerProfile } from '../../../lib/queries/useProfile';
 import { useDataScope } from '../../../lib/dataScope';
 import { getSignedMemoryUrls, uploadMemoryPhoto, deleteMemoryPhoto } from '../../../lib/storage';
+import { resizeIfNeeded } from '../../../lib/imageResize';
 import { Button } from '../../../components/ui/Button';
 import { useTheme } from '../../../theme/useTheme';
 import { supabase } from '../../../lib/supabase';
@@ -78,13 +80,15 @@ export default function MemoryDetailScreen() {
       const startPos = memory.media.length;
       for (let i = 0; i < result.assets.length; i++) {
         const asset = result.assets[i];
+        // Downscale to <=1600px before upload (cost hardening) — best-effort.
+        const uri = await resizeIfNeeded(asset.uri);
         const name = asset.uri.split('/').pop() || `photo_${Date.now()}.jpg`;
         const path = await uploadMemoryPhoto(ownerId, memory.id, {
-          uri: asset.uri,
+          uri,
           name,
           type: 'image/jpeg',
         });
-        const { error } = await (supabase as any).from('memory_media').insert({
+        const { error } = await supabase.from('memory_media').insert({
           memory_id: memory.id,
           url: path,
           type: 'photo',
@@ -111,13 +115,13 @@ export default function MemoryDetailScreen() {
           deleteMemory(memory.id, {
             onSuccess: () => {
               // Best-effort cleanup: media rows + storage files. Orphaned
-              // storage files are harmless, so failures here are swallowed.
-              (supabase as any)
+              // storage files are harmless, so failures here are swallowed
+              // (then's rejection handler avoids the PromiseLike catch gap).
+              supabase
                 .from('memory_media')
                 .delete()
                 .eq('memory_id', memory.id)
-                .then(() => {})
-                .catch(() => {});
+                .then(() => {}, () => {});
               memory.media.forEach((m) => deleteMemoryPhoto(m.url).catch(() => {}));
               router.back();
             },
@@ -166,8 +170,8 @@ export default function MemoryDetailScreen() {
               <Image
                 key={m.id}
                 source={{ uri: signedUrl }}
-                className="flex-1 h-full"
-                resizeMode="cover"
+                style={{ flex: 1, height: '100%' }}
+                contentFit="cover"
               />
             );
           })}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { View, Text, ScrollView, Pressable, Image } from 'react-native';
+import { View, Text, ScrollView, Pressable } from 'react-native';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -20,6 +21,7 @@ import { useWishlistForUser } from '../../../lib/queries/useWishlist';
 import { useSessionStore } from '../../../stores/session';
 import { useDataScope } from '../../../lib/dataScope';
 import { uploadMemoryPhoto, getSignedMemoryUrls } from '../../../lib/storage';
+import { resizeIfNeeded } from '../../../lib/imageResize';
 import { supabase } from '../../../lib/supabase';
 import { logger } from '../../../lib/logger';
 import type { MemoryMediaRow } from '../../../lib/database.types';
@@ -108,8 +110,12 @@ export default function LogMemoryScreen() {
     });
 
     if (!result.canceled && result.assets) {
-      const selected = result.assets.map((asset: any) => asset.uri);
-      setImages(prev => [...prev, ...selected].slice(0, 9));
+      // Downscale each picked photo to <=1600px before upload (10-15x smaller
+      // storage/egress) — best-effort, never blocks the flow.
+      const resized = await Promise.all(
+        result.assets.map((asset) => resizeIfNeeded(asset.uri))
+      );
+      setImages(prev => [...prev, ...resized].slice(0, 9));
     }
   };
 
@@ -127,7 +133,7 @@ export default function LogMemoryScreen() {
         type: 'image/jpeg',
       });
 
-      const { error: mediaError } = await (supabase as any).from('memory_media').insert({
+      const { error: mediaError } = await supabase.from('memory_media').insert({
         memory_id: memoryRowId,
         url: path,
         type: 'photo',
@@ -327,13 +333,13 @@ export default function LogMemoryScreen() {
               if (!uri) return null;
               return (
                 <View key={m.id} className="relative w-24 h-24 bg-surface-alt rounded-lg overflow-hidden">
-                  <Image source={{ uri }} className="w-full h-full object-cover" />
+                  <Image source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
                 </View>
               );
             })}
             {images.map((uri, idx) => (
               <View key={uri} className="relative w-24 h-24 bg-surface-alt rounded-lg overflow-hidden">
-                <Image source={{ uri }} className="w-full h-full object-cover" />
+                <Image source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
                 <Pressable
                   onPress={() => removeImage(idx)}
                   hitSlop={6}

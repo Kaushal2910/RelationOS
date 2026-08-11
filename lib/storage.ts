@@ -4,6 +4,20 @@ import { logger } from './logger';
 const MEMORY_MEDIA_BUCKET = 'memory-media';
 
 /**
+ * Upload abuse guard (2026-08-09): reject files larger than 10MB client-side.
+ * Server-side enforcement is a manual task (Supabase storage limits / edge
+ * function) — see MANUAL_TASKS.md. Camera photos are ~3-6MB and get resized
+ * to <=1600px (~200-400KB) by lib/imageResize.ts before upload, so 10MB is a
+ * generous ceiling for legit content.
+ */
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const MAX_UPLOAD_MSG = 'Image is too large (max 10 MB). Choose a smaller photo.';
+
+function assertBlobSize(blob: Blob): void {
+  if (blob.size > MAX_UPLOAD_BYTES) throw new Error(MAX_UPLOAD_MSG);
+}
+
+/**
  * Upload a photo to the memory-media bucket.
  * Returns the public URL path (not a full URL - use getSignedUrl to fetch).
  *
@@ -33,6 +47,8 @@ export async function uploadMemoryPhoto(
     xhr.open('GET', file.uri, true);
     xhr.send(null);
   });
+
+  assertBlobSize(blob);
 
   const { data, error } = await supabase.storage
     .from(MEMORY_MEDIA_BUCKET)
@@ -69,6 +85,8 @@ export async function uploadAvatar(
     xhr.open('GET', file.uri, true);
     xhr.send(null);
   });
+
+  assertBlobSize(blob);
 
   const { data, error } = await supabase.storage
     .from('avatars')
@@ -111,19 +129,40 @@ export async function deleteMemoryPhoto(path: string): Promise<void> {
 }
 
 /**
- * Get multiple signed URLs for memory media.
+ * Sign multiple memory-media paths in ONE round trip via the definer
+ * `sign_media_urls` RPC (folder-ownership validated server-side). Falls back
+ * to parallel per-path signing if the RPC is unavailable or partially fails.
+ * Cost hardening 2026-08-09: memory detail + dashboard collage no longer make
+ * N sequential requests.
  */
-export async function getSignedMemoryUrls(paths: string[]): Promise<Map<string, string>> {
+export async function signMemoryUrlsBatch(paths: string[]): Promise<Map<string, string>> {
   const result = new Map<string, string>();
+  if (paths.length === 0) return result;
 
-  for (const path of paths) {
-    try {
-      const url = await getSignedMemoryUrl(path);
-      result.set(path, url);
-    } catch (error) {
-      logger.error('[storage] Failed to get signed URL', error, { path });
+  try {
+    const { data, error } = await supabase.rpc('sign_media_urls', { p_paths: paths });
+    if (!error && data) {
+      for (const row of data as { path: string; signed_url: string | null }[]) {
+        if (row.signed_url) result.set(row.path, row.signed_url);
+      }
+      if (result.size === paths.length) return result; // full success, done
     }
+  } catch {
+    // fall through to per-path signing
   }
 
+  const settled = await Promise.allSettled(
+    paths.map(async (p) => ({ p, url: await getSignedMemoryUrl(p) }))
+  );
+  for (const s of settled) {
+    if (s.status === 'fulfilled') result.set(s.value.p, s.value.url);
+  }
   return result;
+}
+
+/**
+ * Get multiple signed URLs for memory media (parallelized — no sequential N+1).
+ */
+export async function getSignedMemoryUrls(paths: string[]): Promise<Map<string, string>> {
+  return signMemoryUrlsBatch(paths);
 }

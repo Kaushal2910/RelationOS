@@ -20,10 +20,12 @@ async function fetchDeck(params: DeckParams): Promise<Place[]> {
 
   const { data, error } = await supabase.rpc('get_deck_for_user', {
     p_user_id: params.userId,
-    p_city: params.city ?? null,
-    p_moods: params.moods ?? null,
-    p_price_level: params.priceLevel ?? null,
-  } as never);
+    // Undefined (not null) — the generated Args type is `?: string`, and the
+    // RPC defaults to NULL when omitted.
+    p_city: params.city ?? undefined,
+    p_moods: params.moods ?? undefined,
+    p_price_level: params.priceLevel ?? undefined,
+  });
 
   if (error) throw error;
   return (data ?? []) as Place[];

@@ -22,7 +22,7 @@ function useMemoriesMonth(scope: DataScope, monthStart: string, monthEnd: string
     queryKey: ['memories', scopeKey, 'month', monthStart, monthEnd],
     queryFn: async () => {
       const { data, error } = await applyScope(
-        (supabase as any)
+        supabase
           .from('memories')
           .select('*, place:places(*), media:memory_media(*)'),
         scope

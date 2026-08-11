@@ -20,6 +20,7 @@
     "expo-font": "~57.0.0",
     "expo-haptics": "~57.0.1",
     "expo-image": "~57.0.1",
+    "expo-image-manipulator": "~57.0.8",
     "expo-image-picker": "~57.0.7",
     "expo-linear-gradient": "~57.0.1",
     "expo-linking": "~57.0.4",
@@ -47,7 +48,12 @@
     "zustand": "^5.0.14"
   },
   "devDependencies": {
+    "@react-native/jest-preset": "^0.86.2",
+    "@types/jest": "29.5.14",
     "@types/react": "~19.2.2",
+    "eas-cli": "^21.7.0",
+    "jest": "~29.7.0",
+    "jest-expo": "~57.0.3",
     "prettier": "^3.9.4",
     "prettier-plugin-tailwindcss": "^0.8.0",
     "tailwindcss": "^3.4.17",
@@ -59,7 +65,19 @@
     "android": "npm run expo -- run:android",
     "android:emu": "start \"RelationOS Emulator\" \"%LOCALAPPDATA%\\Android\\Sdk\\emulator\\emulator.exe\" -avd Pixel_8 && \"%LOCALAPPDATA%\\Android\\Sdk\\platform-tools\\adb.exe\" wait-for-device shell \"while [ \"\"$(getprop sys.boot_completed)\"\" != \"\"1\"\" ]; do sleep 2; done\" && npm run android",
     "ios": "npm run expo -- run:ios",
-    "web": "npm run expo -- start --web"
+    "web": "npm run expo -- start --web",
+    "test": "jest",
+    "test:watch": "jest --watch"
+  },
+  "jest": {
+    "preset": "jest-expo",
+    "testMatch": [
+      "**/__tests__/**/*.test.ts",
+      "**/__tests__/**/*.test.tsx"
+    ],
+    "transformIgnorePatterns": [
+      "node_modules/(?!((jest-)?react-native|@react-native(-community)?|@react-native-async-storage/async-storage|expo(nent)?|expo-modules-core|expo-constants|expo-secure-store|expo-image|expo-linking|expo-font|expo-asset|expo-file-system|expo-router|expo-haptics|expo-status-bar|@expo(nent)?/.*|@expo-google-fonts/.*|@supabase/.*|react-native-url-polyfill|zustand|@tanstack/.*|date-fns|nativewind|react-native-css-interop|react-native-gesture-handler|react-native-reanimated|react-native-worklets|react-native-safe-area-context|react-native-screens|react-native-svg|react-navigation|@react-navigation/.*|@hookform/.*|react-hook-form)/)"
+    ]
   },
   "private": true
 }

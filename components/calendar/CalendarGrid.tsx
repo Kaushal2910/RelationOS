@@ -62,12 +62,16 @@ export function CalendarGrid({
         <View className="flex-row gap-sm">
           <Pressable
             onPress={onPreviousMonth}
+            accessibilityRole="button"
+            accessibilityLabel="Previous month"
             className="w-11 h-11 rounded-full flex items-center justify-center bg-surface-alt active:scale-95 transition-all"
           >
             <Text className="text-text font-inter-semibold">←</Text>
           </Pressable>
           <Pressable
             onPress={onNextMonth}
+            accessibilityRole="button"
+            accessibilityLabel="Next month"
             className="w-11 h-11 rounded-full flex items-center justify-center bg-surface-alt active:scale-95 transition-all"
           >
             <Text className="text-text font-inter-semibold">→</Text>

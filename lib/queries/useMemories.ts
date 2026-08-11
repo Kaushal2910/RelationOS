@@ -29,7 +29,7 @@ async function fetchMemoriesByDate(
   date: string
 ): Promise<Memory[]> {
   const { data, error } = await applyScope(
-    (supabase as any)
+    supabase
       .from('memories')
       .select('*, place:places(*), media:memory_media(*)'),
     scope
@@ -43,7 +43,7 @@ async function fetchMemoriesByDate(
 }
 
 async function fetchMemoryById(memoryId: string): Promise<Memory> {
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from('memories')
     .select('*, place:places(*), media:memory_media(*)')
     .eq('id', memoryId)
@@ -57,7 +57,7 @@ async function createMemory(
   scope: DataScope,
   memory: Omit<MemoryRow, 'id' | 'couple_id' | 'created_at' | 'updated_at' | 'deleted_at'>
 ): Promise<Memory> {
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from('memories')
     .insert({ ...memory, couple_id: coupleIdForInsert(scope) })
     .select('*, place:places(*), media:memory_media(*)')
@@ -71,7 +71,7 @@ async function updateMemory(
   id: string,
   updates: Partial<MemoryRow>
 ): Promise<Memory> {
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from('memories')
     .update({ ...updates, updated_at: new Date().toISOString() })
     .eq('id', id)
@@ -83,7 +83,7 @@ async function updateMemory(
 }
 
 async function deleteMemory(id: string): Promise<void> {
-  const { error } = await (supabase as any)
+  const { error } = await supabase
     .from('memories')
     .update({ deleted_at: new Date().toISOString() })
     .eq('id', id);
@@ -167,7 +167,7 @@ export function useDeleteMemory(scope: DataScope) {
 
 async function fetchRecentMemories(scope: DataScope, limit = 5): Promise<Memory[]> {
   const { data, error } = await applyScope(
-    (supabase as any)
+    supabase
       .from('memories')
       .select('*, place:places(*), media:memory_media(*)'),
     scope
@@ -195,7 +195,7 @@ export function useRecentMemories(scope: DataScope, limit = 5) {
 
 async function fetchLatestMemory(scope: DataScope): Promise<Memory | null> {
   const { data, error } = await applyScope(
-    (supabase as any)
+    supabase
       .from('memories')
       .select('*, place:places(*), media:memory_media(*)'),
     scope

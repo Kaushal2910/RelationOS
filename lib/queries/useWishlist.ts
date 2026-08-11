@@ -21,7 +21,7 @@ export interface WishlistItem {
 }
 
 async function fetchWishlistForUser(userId: string): Promise<WishlistItem[]> {
-  const { data, error } = await (supabase.rpc as any)('get_wishlist_for_user', {
+  const { data, error } = await supabase.rpc('get_wishlist_for_user', {
     p_user_id: userId,
   });
 
@@ -36,19 +36,43 @@ async function fetchWishlistForUser(userId: string): Promise<WishlistItem[]> {
  * delete to rows the caller can touch, so this can't affect the partner's
  * private likes.
  */
+/**
+ * Optimistic removal (fast-UI, 2026-08-09): the row disappears from the list
+ * instantly; the API call runs in the background. On failure the row is rolled
+ * back from the cache and the screen shows an error alert (see Wishlist screen
+ * onError). Only the wishlist query for this user is touched on settle.
+ */
 export function useRemoveWishlistPlace(userId: string | undefined) {
   const queryClient = useQueryClient();
+  const key = wishlistKeys.forUser(userId);
 
   return useMutation({
     mutationFn: async (placeId: string) => {
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from('wishlist')
         .delete()
         .eq('place_id', placeId);
       if (error) throw error;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: wishlistKeys.forUser(userId) });
+    onMutate: async (placeId: string) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<WishlistItem[]>(key);
+      if (previous) {
+        queryClient.setQueryData<WishlistItem[]>(
+          key,
+          previous.filter((i) => i.place_id !== placeId)
+        );
+      }
+      return { previous };
+    },
+    onError: (_err, _placeId, context) => {
+      // Roll the optimistic removal back so the list matches the server.
+      if (context?.previous) {
+        queryClient.setQueryData(key, context.previous);
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: key });
     },
   });
 }

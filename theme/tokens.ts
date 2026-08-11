@@ -12,7 +12,10 @@ export const lightTokens = {
   secondarySoft: '#ECEAFB',
   like: '#2FBF71',
   pass: '#F0616D',
-  warning: '#E0A32E',
+  // #B45309 (amber-700) — darkened from #E0A32E (was 2.11:1 on bg) to clear
+  // WCAG 3:1 on light backgrounds (contrast spot-check 2026-08-09).
+  // Dark mode keeps the bright #E0A32E via darkTokens override.
+  warning: '#B45309',
   info: '#3B82F6',
   bg: '#FDF8F6',
   surface: '#FFFFFF',
@@ -20,13 +23,17 @@ export const lightTokens = {
   border: '#ECE2DE',
   text: '#22181C',
   textMuted: '#6E6167',
-  textSubtle: '#9A8E93',
+  // #8E8288 (was #9A8E93 @2.99:1) — darkened to clear WCAG 3:1 on bg/surface
+  // (contrast spot-check 2026-08-09). Keep in sync with global.css.
+  textSubtle: '#8E8288',
   overlay: 'rgba(34,24,28,0.55)',
 } as const;
 
 export const darkTokens = {
   ...lightTokens,
-  primary: '#F06E8F',
+  // #E85F83 — deepened from #F06E8F (white label was 2.86:1) so button labels
+  // clear WCAG 3:1; still 5.7:1 vs bg as a brand accent (spot-check 2026-08-09).
+  primary: '#E85F83',
   primaryPressed: '#D85C7D',
   primarySoft: '#40222C',
   secondarySoft: '#2A2540',
@@ -37,6 +44,7 @@ export const darkTokens = {
   text: '#F5ECEF',
   textMuted: '#B7A9AF',
   textSubtle: '#8A7D83',
+  warning: '#E0A32E', // bright amber passes ~8:1 on dark; keep light-mode fix scoped
   overlay: 'rgba(0,0,0,0.6)',
 } as const;
 

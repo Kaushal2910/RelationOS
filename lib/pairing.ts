@@ -25,7 +25,7 @@ export interface GeneratedInvite {
 export async function generateInviteCode(userId: string): Promise<GeneratedInvite> {
   const { data: couple, error: cErr } = await supabase
     .from('couples')
-    .insert({ user_a_id: userId } as never)
+    .insert({ user_a_id: userId })
     .select('id')
     .single();
   if (cErr) throw cErr;
@@ -36,7 +36,7 @@ export async function generateInviteCode(userId: string): Promise<GeneratedInvit
     const code = randomCode();
     const { error } = await supabase
       .from('invite_codes')
-      .insert({ code, couple_id: coupleId, created_by: userId } as never);
+      .insert({ code, couple_id: coupleId, created_by: userId });
     if (!error) return { code, coupleId };
     if (!/duplicate|unique/i.test(error.message)) throw error;
   }
@@ -45,9 +45,7 @@ export async function generateInviteCode(userId: string): Promise<GeneratedInvit
 
 /** Redeem a partner's code server-side (definer RPC). Returns the couple id. */
 export async function redeemInviteCode(code: string): Promise<string> {
-  // ponytail: cast the call — supabase-js's rpc generic won't infer args from our
-  // hand-written database.types stub. Drop the cast once we swap in generated types.
-  const { data, error } = await (supabase.rpc as any)('redeem_invite_code', {
+  const { data, error } = await supabase.rpc('redeem_invite_code', {
     p_code: code.trim().toUpperCase(),
   });
   if (error) throw error;
@@ -62,7 +60,7 @@ export async function redeemInviteCode(code: string): Promise<string> {
  * caller's own rows and the couple-match insert is idempotent.
  */
 export async function mergeSoloData(): Promise<number> {
-  const { data, error } = await (supabase.rpc as any)('merge_solo_data_on_pair');
+  const { data, error } = await supabase.rpc('merge_solo_data_on_pair');
   if (error) throw error;
   return (data as number) ?? 0;
 }
@@ -71,7 +69,7 @@ export async function mergeSoloData(): Promise<number> {
 export async function skipPairing(userId: string): Promise<void> {
   const { error } = await supabase
     .from('profiles')
-    .update({ pairing_skipped_at: new Date().toISOString() } as never)
+    .update({ pairing_skipped_at: new Date().toISOString() })
     .eq('id', userId);
   if (error) throw error;
 }
@@ -83,6 +81,7 @@ export function pairingErrorMessage(err: unknown): string {
   if (/already_used/i.test(msg)) return 'That code has already been used.';
   if (/already_paired/i.test(msg)) return "You're already paired with someone.";
   if (/expired/i.test(msg)) return 'That code has expired. Ask your partner for a new one.';
+  if (/rate_limited|too many/i.test(msg)) return 'Too many attempts. Wait a minute and try again.';
   if (/invalid/i.test(msg)) return "That code doesn't exist. Check the letters and try again.";
   if (/network|fetch/i.test(msg)) return 'Network issue. Check your connection.';
   return 'Could not pair. Try again.';

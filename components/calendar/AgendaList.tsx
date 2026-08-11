@@ -1,4 +1,5 @@
-import { View, Text, Pressable, Image } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
+import { Image } from 'expo-image';
 import { useTheme } from '../../theme/useTheme';
 import { format, parseISO } from 'date-fns';
 import { CalendarItem } from '../../lib/queries/useCalendar';
@@ -51,8 +52,8 @@ export function AgendaList({ date, items, onCreateItem, onItemPress }: AgendaLis
                 {item.place?.cover_url ? (
                   <Image
                     source={{ uri: item.place.cover_url }}
-                    className="w-full h-full"
-                    style={{ resizeMode: 'cover' }}
+                    style={{ width: '100%', height: '100%' }}
+                    contentFit="cover"
                   />
                 ) : (
                   <View className="w-full h-full bg-surface-alt items-center justify-center">

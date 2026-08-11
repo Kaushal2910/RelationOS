@@ -117,6 +117,75 @@ De-branding, snap-send fix, and wishlist shelf life. Migrations 0017 + 0018 (**n
 
 ---
 
+## 3d. Pre-Launch Review (2026-08-09)
+
+Full checklist audit (functionality, security, UX, performance, launch readiness) — results in `info.csv`.
+
+**Fixed in this pass:**
+| # | Severity | Defect | Fix |
+|---|---|---|---|
+| 1 | Critical | **IDOR in `get_deck_for_user(p_user_id)`** — security-definer RPC trusted the caller-supplied user id; any client could read any user's deck. | `0019_rpc_idor_and_rate_limit.sql`: `p_user_id must equal auth.uid()`. |
+| 2 | High | **IDOR in `get_unlogged_past_calendar_item(p_couple_id)`** (unused client-side but exploitable; no grants). | Same migration: requires `current_couple_id()`; grants locked to `authenticated`. |
+| 3 | High | **No brute-force protection on `redeem_invite_code`** (flagged in security_report.md, never implemented). | `0019`: per-user `redeem_attempts` ledger — max 5 attempts/rolling minute; `rate_limited` mapped in `lib/pairing.ts`. |
+| 4 | High | **RPC execute grants** — new functions default to PUBLIC execute in Postgres. | `0019` revokes PUBLIC/anon and grants `authenticated` on every definer RPC. |
+| 5 | Medium | **Tokens stored in plaintext AsyncStorage.** | New `lib/sessionStorage.ts` — SecureStore (Keychain/Keystore) on native with 2KB-limit chunking, AsyncStorage fallback + legacy migration; AsyncStorage/localStorage on web. |
+| 6 | Medium | **Logout didn't clear client state** — shared devices could serve the previous user's cached queries/overlays. | `lib/auth.ts` `signOut()` now `queryClient.clear()` + resets discovery/pairSummary stores. |
+| 7 | Medium | **No 404 route** (web static export). | `app/+not-found.tsx` added; redirects home via the route guard. |
+| 8 | Low | A11y: month arrows + notification bell had no accessible labels/roles. | Labels added. |
+| 9 | Medium | No remote crash/error reporting. | Structured redacting logger + ErrorBoundary + global handlers cover in-app error visibility. Sentry was considered, then **dropped (2026-08-10)** — it's a paid service; all Sentry code/config/docs were removed (see §3f). |
+
+**Verified clean:** RLS posture (0012/0015/0016), `created_by` immutability, scoped storage, input validation, redacting logger, env key guard, empty/error/loading states, session auto-refresh, client route guards.
+
+**Migration status (2026-08-09):** 0016–0018 were ALREADY applied remotely (the "not yet pushed" note above was stale). **0019 was pushed successfully** — IDOR guards, redeem rate limiting, and RPC grants are now live in the linked project.
+
+**Still required before launch (actions, not code):**
+1. Rebuild the dev client — `expo-linear-gradient` (SecureStore is already in the build).
+2. Auth dashboard: confirm rate limits (signup 60/hr, sign-in 30/hr per IP+email) — server-side, cannot be set from client code (documented in `SECURITY.md`).
+3. ~~Recommended: automated tests / query timeouts / regenerate types~~ — **done in the 2026-08-09 follow-up pass (see §3e).**
+
+## 3e. Pre-Launch Follow-Up Pass (2026-08-09)
+
+Implementing the remaining action items from `info.csv` — tests, timeouts, typed DB access, optimistic UI, dashboard performance, image loading, and the contrast spot-check. Change log appended to `info.csv`.
+
+**Delivered:**
+| # | Area | Change |
+|---|---|---|
+| 1 | Testing | **Test runner added** — jest + jest-expo (`npm test`). Suites: `lib/auth`, `lib/pairing`, `lib/sessionStorage` (SecureStore chunking/fallback/migration), **RPC contract tests** (parse `supabase/migrations/*.sql`, assert every client-called RPC is defined, IDOR/rate-limit-guarded, and has no PUBLIC/anon grants), and a **theme-contrast** spot-check. **59 tests green.** |
+| 2 | Reliability | **Per-request timeouts** — React Query defaults wrap every fetch in `AbortSignal.timeout(10_000)` (hung requests abort → error state, never an infinite spinner); `usePlaces` got `staleTime: 30s`. |
+| 3 | Types | **`lib/database.types.ts` regenerated** via `supabase gen types typescript --linked`; alias exports preserved; **~35 `as any`/`as never` casts removed** across `lib/queries/*`, `lib/pairing.ts`, `lib/swipes.ts` and screens. `tsc --noEmit` green. |
+| 4 | Bug | **Streak always showed 0** — the hand-written types stub invented `last_snap_at`; the real column is `last_streak_date`. Fixed in dashboard + profile; streak now renders correctly. |
+| 5 | UX | **Optimistic UI** — wishlist removal (`useWishlist.ts`) and deck swipes (`DeckStack.tsx`) update the UI instantly with rollback + error toast on failure; per-item/in-flight guards prevent double-submits; mutations invalidate only their own query. |
+| 6 | Performance | **Skeleton-first dashboard** — `app/(tabs)/index.tsx` no longer gates render on all ~8 queries; each section renders its own skeleton and fills as its query resolves; failures show isolated ErrorStates. |
+| 7 | Performance | **expo-image everywhere** — replaced RN `<Image>` with `expo-image` (memory-disk cache, transitions) in AgendaList, memory log/detail, snap preview, profile. |
+| 8 | A11y | **Contrast spot-check fixed real fails** — light warning 2.11:1 → `#B45309` (4.77:1); dark button label white-on-primary 2.86:1 → dark primary `#E85F83` (3.28:1; still 5.7:1 vs bg). Dark warning pinned bright (8.4:1). Enforced by `__tests__/contrast.test.ts`. |
+| 9 | Docs | **`SECURITY.md`** (auth rate limits + posture) and **`README.md`** (setup, scripts, dev-client rebuild note) created. |
+
+**Deferred (documented in `info.csv`):** code-splitting/lazy routes (Metro bundles JS anyway; expo-router lazy is experimental), full a11y icon-button sweep, web responsive breakpoints, transactional memory-photo save, `usePlaces` pagination.
+
+## 3f. Sentry Removed (2026-08-10)
+
+Sentry is a **paid service**, so crash reporting via `@sentry/react-native` was dropped.
+
+**Removed:** `@sentry/react-native` dependency + jest transform allowlist entry, the `@sentry/react-native/expo` config plugin in `app.config.ts`, `initSentry()` in `app/_layout.tsx`, `lib/sentry.ts`, `captureError/captureMessage` mirroring in `lib/logger.ts`, `EXPO_PUBLIC_SENTRY_DSN` + `SENTRY_*` EAS secrets docs (`.env.example`, README, SECURITY, MANUAL_TASKS).
+
+**Kept:** the structured redacting logger (`lib/logger.ts`), `ErrorBoundary`, and global unhandled-error handlers remain — in-app error visibility is unaffected. No new native modules were introduced by this removal, so **no dev-client rebuild is required**.
+
+## 3g. Free Remote Error Reporting (2026-08-10)
+
+Sentry's removal (§3f) left **no remote visibility** — errors only reached the device console. Replaced with a **zero-cost, zero-vendor** sink: `logger.error()` now ships redacted entries to a plain Postgres table on the app's existing Supabase project (migration **0021**). No new dependencies, no native rebuild.
+
+**Delivered:**
+| # | Area | Change |
+|---|---|---|
+| 1 | Backend | `0021_error_logging.sql`: `error_logs` table — RLS ON with the **only** policy being "authenticated may INSERT rows whose `user_id = auth.uid()`" (forced server-side by a BEFORE-INSERT trigger, client value overwritten). No SELECT/UPDATE/DELETE policies (nobody reads through the client API). Per-user cap of **50 rows/hour**, row-size bounds (msg 500 / stack 4000), cascade-delete with the auth user. |
+| 2 | Client | New `lib/errorReporting.ts`: batches entries, flushes every 10s / 10 rows per insert, exponential backoff on failure (→5 min), queue capped at 100, fire-and-forget (never throws), disabled under jest. |
+| 3 | Client | `lib/logger.ts` `error()` forwards the same (already-redacted) entry it prints; info/warn/debug stay console-only. |
+| 4 | Tests | `__tests__/error-reporting.test.ts` (redaction, fire-and-forget, no-throw) + rpc-contract assertions for the 0021 invariants. |
+
+**How to read the logs:** Supabase Dashboard → SQL Editor → `select * from error_logs order by created_at desc limit 50;` (service role bypasses RLS).
+
+**To apply:** `npx supabase db push`, then regenerate types (`npx supabase gen types typescript --linked > lib/database.types.ts`) to drop the local builder cast in `lib/errorReporting.ts`.
+
 ## 4. Database Migration Index
 
 All active migrations in `supabase/migrations/`:
@@ -138,6 +207,9 @@ All active migrations in `supabase/migrations/`:
 *   **`0016_security_hardening.sql`**: Post-0015 RLS audit fixes — avatar storage writes scoped to the owner's user folder (closes avatar overwrite/delete by any auth user), `created_by` immutability triggers (blocks cross-scope row injection), no-scope-hop `with check` on wishlist/calendar/memories updates, removal of redundant daily-snaps storage policies.
 *   **`0017_streak_lock_fix.sql`**: **Critical snap-send fix** — 0013's `SET TRANSACTION ISOLATION LEVEL SERIALIZABLE` inside the `update_couple_streak()` trigger aborts under PostgREST (every request is already an open transaction) and made **every** daily snap insert fail with the mangled `SET TRANSACTION ISOLATION LEVEL … not defined` error. Replaced with a per-couple `pg_advisory_xact_lock` — same race protection, no mid-transaction isolation change.
 *   **`0018_wishlist_expiry.sql`**: Wishlist rows now have a **14-day shelf life** — `expire_old_wishlist()` purge function, `get_wishlist_for_user` self-heals by purging expired rows on every read, and a guarded nightly pg_cron sweep (only when the extension is enabled). Wishlist UI shows a dismissible "kept for 14 days" note.
+*   **`0019_rpc_idor_and_rate_limit.sql`**: IDOR guards on `get_deck_for_user`/`get_unlogged_past_calendar_item` (caller-supplied ids must equal `auth.uid()`/`current_couple_id()`), `redeem_attempts` brute-force ledger (5/min), and PUBLIC/anon execute revoked → `authenticated` on every definer RPC.
+*   **`0020_account_security_and_indexes.sql`**: `unpair_me()` + `delete_account()` definer RPCs (IDOR-guarded, grant-locked), `view_daily_snap()` couple-scoped view RPC, `sign_media_urls(text[])` folder-validated batch signing, daily_snaps sender hardening policies, realtime publication of profiles limited to `(id, couple_id)`, and 4 hot-path indexes.
+*   **`0021_error_logging.sql`**: **Free remote error reporting** — `error_logs` table (RLS: authenticated may INSERT own rows only; `user_id` forced server-side; 50 rows/hour cap; size bounds; cascade with auth user). No read policies — logs are read in the Dashboard SQL editor. Client: `lib/errorReporting.ts` batches redacted `logger.error()` entries. Replaces the removed (paid) Sentry integration (§3f).
 
 ---
 
@@ -172,9 +244,9 @@ Solo (unpaired) users get the full Discover / Wishlist / Calendar / Memories exp
 ---
 
 ## 6. Next Actions
-1. **Push pending migrations**: `supabase db push` to load `0016_security_hardening.sql`, `0017_streak_lock_fix.sql`, `0018_wishlist_expiry.sql` (0012–0015 are already applied).
-2. **Rebuild the dev client** (new native module `expo-linear-gradient`): `eas build --profile development` or `npx expo run:android`.
-3. Post-push verification in Supabase SQL Editor: `select proname from pg_proc where proname in ('get_wishlist_for_user','merge_solo_data_on_pair','expire_old_wishlist')` → three rows; confirm 0017 applied: `select proname from pg_proc where proname = 'update_couple_streak'`; re-run `get_advisors(security)` → expect clean.
+1. **Push the pending migration**: `npx supabase db push` — **`0021_error_logging.sql`** (remote error reporting) is the only unapplied migration; 0016–0020 are already live remotely. Then regenerate types to drop the cast in `lib/errorReporting.ts`.
+2. **Rebuild the dev client** (native modules `expo-linear-gradient`, `expo-secure-store`): `eas build --profile development` or `npx expo run:android`.
+3. **Verify** — `npm test` + `npx tsc --noEmit` are green; post-push SQL check: `select proname from pg_proc where proname in ('get_wishlist_for_user','merge_solo_data_on_pair','expire_old_wishlist')` → three rows; `select count(*) from error_logs;` grows when the app logs an error; re-run `get_advisors(security)` → expect clean.
 4. On-device smoke test (EAS dev build):
    * **Snap send (regression):** pair two users → send a Daily Snap → must NOT error with `SET TRANSACTION ISOLATION LEVEL …`; both partners appear in the streak count the same day.
    * **Wishlist expiry:** like a spot → dismiss the "14 days" note → confirm the note doesn't reappear; verify old rows (>14 days) vanish from the feed on next load.

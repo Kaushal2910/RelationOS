@@ -177,7 +177,7 @@ export default function PlaceDetailScreen() {
   const handleMarkAsDone = async () => {
     if (!userId || !place.id) return;
     try {
-      let query = (supabase.from('wishlist') as any)
+      let query = supabase.from('wishlist')
         .update({ status: 'done' })
         .eq('place_id', place.id)
         .select('id');

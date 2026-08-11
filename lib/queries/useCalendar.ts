@@ -26,7 +26,7 @@ async function fetchCalendarMonth(
   monthEnd: string
 ): Promise<CalendarItem[]> {
   const { data, error } = await applyScope(
-    (supabase as any)
+    supabase
       .from('calendar_items')
       .select('*, place:places(*)'),
     scope
@@ -44,7 +44,7 @@ async function createCalendarItem(
   scope: DataScope,
   item: Omit<CalendarItemRow, 'id' | 'couple_id' | 'created_at' | 'updated_at' | 'deleted_at'>
 ): Promise<CalendarItem> {
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from('calendar_items')
     .insert({ ...item, couple_id: coupleIdForInsert(scope) })
     .select('*, place:places(*)')
@@ -58,7 +58,7 @@ async function updateCalendarItem(
   id: string,
   updates: Partial<CalendarItemRow>
 ): Promise<CalendarItem> {
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from('calendar_items')
     .update({ ...updates, updated_at: new Date().toISOString() })
     .eq('id', id)
@@ -70,7 +70,7 @@ async function updateCalendarItem(
 }
 
 async function deleteCalendarItem(id: string): Promise<void> {
-  const { error } = await (supabase as any)
+  const { error } = await supabase
     .from('calendar_items')
     .update({ deleted_at: new Date().toISOString() })
     .eq('id', id);
@@ -142,7 +142,7 @@ export function useDeleteCalendarItem(scope: DataScope) {
 
 async function fetchNextCalendarItem(scope: DataScope): Promise<CalendarItem | null> {
   const { data, error } = await applyScope(
-    (supabase as any)
+    supabase
       .from('calendar_items')
       .select('*, place:places(*)'),
     scope
@@ -173,7 +173,7 @@ export function useNextCalendarItem(scope: DataScope) {
 async function fetchUnloggedPastCalendarItem(scope: DataScope): Promise<CalendarItem | null> {
   // Query all past planned calendar items in scope
   const { data, error } = await applyScope(
-    (supabase as any)
+    supabase
       .from('calendar_items')
       .select('*, place:places(*)'),
     scope
@@ -189,7 +189,7 @@ async function fetchUnloggedPastCalendarItem(scope: DataScope): Promise<Calendar
   // Query all memory logs in scope to find which items have already been logged.
   // We match by calendar_item_id or date/place.
   const { data: memories, error: memError } = await applyScope(
-    (supabase as any)
+    supabase
       .from('memories')
       .select('calendar_item_id, place_id, memory_date'),
     scope
@@ -230,7 +230,7 @@ export function useUnloggedPastCalendarItem(scope: DataScope) {
 
 async function fetchCalendarItemById(scope: DataScope, id: string): Promise<CalendarItem | null> {
   const { data, error } = await applyScope(
-    (supabase as any)
+    supabase
       .from('calendar_items')
       .select('*, place:places(*)'),
     scope

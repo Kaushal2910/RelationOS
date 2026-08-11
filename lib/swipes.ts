@@ -13,7 +13,7 @@ export async function recordSwipe(
 ): Promise<string> {
   const { error } = await supabase
     .from('swipes')
-    .insert({ user_id: userId, place_id: placeId, decision } as never);
+    .insert({ user_id: userId, place_id: placeId, decision });
   if (error) throw error;
   // Refresh the deck (TanStack Query `invalidateQueries`) so this place drops
   // out. Return the decision so callers can trigger side effects.

@@ -1,5 +1,6 @@
-import { useState, useMemo } from 'react';
-import { Text, View, ScrollView, ActivityIndicator, Alert, Pressable, Image } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Text, View, ScrollView, ActivityIndicator, Alert, Pressable, Modal, Switch } from 'react-native';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useColorScheme } from 'nativewind';
@@ -7,33 +8,38 @@ import { LinearGradient } from 'expo-linear-gradient';
 import {
   User,
   ChevronRight,
-  Bell,
   Palette,
-  Download,
   Trash2,
   Info,
   LogOut,
-  Sliders,
-  Heart,
-  Check
+  Link2Off,
+  Check,
+  Flame,
+  Moon,
 } from 'lucide-react-native';
 import { useTheme } from '../../theme/useTheme';
 import { useSessionStore } from '../../stores/session';
 import { useProfile, useCouple, usePartnerProfile, useUnpair } from '../../lib/queries/useProfile';
-import { signOut } from '../../lib/auth';
-import { differenceInDays, parseISO } from 'date-fns';
+import { signOut, deleteAccount } from '../../lib/auth';
+import { TextField } from '../../components/ui/TextField';
+import { Button } from '../../components/ui/Button';
+import { differenceInDays, parseISO, format } from 'date-fns';
 
 /**
- * Stitch-inspired Profile & Settings screen.
- * Implements high-fidelity iOS grouped lists, tactile scale feedback,
- * and a premium appearance theme switcher.
+ * Profile & Settings screen.
+ *
+ * Clean single-purpose layout: identity header, connection card (with real
+ * partner info + unpair contextual to the connection), working preferences
+ * (appearance toggles, about), and an account section (log out, delete).
+ * No top bar, no placeholder "coming soon" rows.
  */
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { tokens } = useTheme();
   const { colorScheme, setColorScheme } = useColorScheme();
-  const [themePref, setThemePref] = useState<'light' | 'dark' | 'system'>('system');
+  const [matchSystem, setMatchSystem] = useState(true);
+  const [darkMode, setDarkMode] = useState(false);
   const session = useSessionStore((s) => s.session);
   const userId = session?.user.id;
 
@@ -47,15 +53,40 @@ export default function ProfileScreen() {
   // Mutations
   const unpair = useUnpair(userId);
 
-  const streak = useMemo(() => {
-    if (!couple?.last_snap_at) return 0;
+  // Account deletion (typed confirmation, GDPR/App Store self-service)
+  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  const confirmDeleteAccount = async () => {
+    if (deleteConfirm.trim().toUpperCase() !== 'DELETE') return;
+    setDeleting(true);
     try {
-      const days = differenceInDays(new Date(), parseISO(couple.last_snap_at));
+      await deleteAccount();
+      // deleteAccount() signs out + clears caches; the route guard bounces to (auth).
+    } catch (err) {
+      Alert.alert(
+        'Could not delete account',
+        err instanceof Error ? err.message : 'Something went wrong. Try again.'
+      );
+    } finally {
+      setDeleting(false);
+      setDeleteModalVisible(false);
+      setDeleteConfirm('');
+    }
+  };
+
+  // Uses last_streak_date (real couples column — regenerated types proved
+  // last_snap_at never existed, so the streak silently read undefined).
+  const streak = useMemo(() => {
+    if (!couple?.last_streak_date) return 0;
+    try {
+      const days = differenceInDays(new Date(), parseISO(couple.last_streak_date));
       return days <= 1 ? (couple.streak_count || 0) : 0;
     } catch {
       return 0;
     }
-  }, [couple?.last_snap_at, couple?.streak_count]);
+  }, [couple?.last_streak_date, couple?.streak_count]);
 
   const handleUnpair = () => {
     Alert.alert(
@@ -76,27 +107,34 @@ export default function ProfileScreen() {
     );
   };
 
-  const handleComingSoon = (feature: string) => {
-    Alert.alert('Coming Soon', `${feature} will be available in the next release! 🚀`);
+  // Appearance: "Match system" switch + a Dark Mode switch that takes over
+  // when system matching is off. Persisted for the session via nativewind.
+  const handleMatchSystem = (value: boolean) => {
+    setMatchSystem(value);
+    if (value) setColorScheme('system');
+    else setColorScheme(colorScheme === 'dark' ? 'dark' : 'light');
+  };
+
+  const handleDarkMode = (value: boolean) => {
+    setDarkMode(value);
+    setMatchSystem(false);
+    setColorScheme(value ? 'dark' : 'light');
   };
 
   const isLoading = isLoadingProfile || isLoadingCouple || isLoadingPartner || unpair.isPending;
 
+  const pairedSince = couple?.paired_at
+    ? (() => {
+        try {
+          return format(parseISO(couple.paired_at), 'MMMM yyyy');
+        } catch {
+          return null;
+        }
+      })()
+    : null;
+
   return (
     <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
-      {/* Top App Bar */}
-      <View className="flex-row items-center justify-between px-base py-sm border-b border-border bg-surface">
-        <View className="flex-row items-center gap-xs">
-          <Heart size={22} color={tokens.primary} fill={tokens.primary} />
-        </View>
-        <Pressable
-          className="p-sm active:opacity-75 transition-opacity"
-          onPress={() => handleComingSoon('Notifications')}
-        >
-          <Bell size={20} className="text-text-muted" />
-        </Pressable>
-      </View>
-
       {isLoading ? (
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator size="large" color={tokens.primary} />
@@ -131,7 +169,7 @@ export default function ProfileScreen() {
               />
               <View className="w-24 h-24 rounded-full border-4 border-white shadow-md overflow-hidden bg-surface-alt items-center justify-center">
                 {profile?.avatar_url ? (
-                  <Image source={{ uri: profile.avatar_url }} className="w-full h-full object-cover" />
+                  <Image source={{ uri: profile.avatar_url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
                 ) : (
                   <User size={48} color={tokens.textMuted} />
                 )}
@@ -155,33 +193,46 @@ export default function ProfileScreen() {
 
           {/* Group 1: Connection & Partner */}
           <View className="mb-base">
-            <Text className="font-inter-bold text-overline text-text-subtle uppercase px-md mb-xs">Connected Partner</Text>
+            <Text className="font-inter-bold text-overline text-text-subtle uppercase px-md mb-xs">Connection</Text>
             <View className="rounded-2xl border border-border bg-surface overflow-hidden shadow-sm">
               {coupleId ? (
-                <Pressable
-                  onPress={() => Alert.alert('Connected Status', `You are paired with ${partner?.display_name || 'your partner'}. Share memories and swipe date spots together!`)}
-                  className="flex-row items-center justify-between p-base active:bg-surface-alt transition-colors duration-150 flex-1"
-                >
-                  <View className="flex-row items-center gap-md">
-                    <View className="w-12 h-12 rounded-full overflow-hidden bg-surface-alt items-center justify-center">
+                <>
+                  {/* Partner card — real status, not placeholder copy */}
+                  <View className="flex-row items-center gap-md p-base">
+                    <View className="w-14 h-14 rounded-full overflow-hidden bg-surface-alt items-center justify-center">
                       {partner?.avatar_url ? (
-                        <Image source={{ uri: partner.avatar_url }} className="w-full h-full object-cover" />
+                        <Image source={{ uri: partner.avatar_url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
                       ) : (
-                        <User size={24} color={tokens.textMuted} />
+                        <User size={26} color={tokens.textMuted} />
                       )}
                     </View>
-                    <View>
+                    <View className="flex-1">
                       <Text className="font-inter-bold text-body-strong text-text">{partner?.display_name ?? 'Partner Name'}</Text>
-                      <View className="flex-row items-center gap-xxs mt-xxs">
+                      <View className="flex-row items-center gap-xs mt-xxs flex-wrap">
                         <View className="w-2 h-2 rounded-full bg-like" />
-                        <Text className="font-inter text-caption text-text-muted">
-                          Planning a date with you
-                        </Text>
+                        <Text className="font-inter text-caption text-text-muted">Connected</Text>
+                        {streak > 0 ? (
+                          <View className="flex-row items-center gap-xxs">
+                            <Flame size={13} color={tokens.primary} fill={tokens.primary} />
+                            <Text className="font-inter-medium text-caption text-primary">{streak}-day streak</Text>
+                          </View>
+                        ) : null}
                       </View>
+                      {pairedSince ? (
+                        <Text className="font-inter text-caption text-text-subtle mt-xxs">Together since {pairedSince}</Text>
+                      ) : null}
                     </View>
                   </View>
-                  <ChevronRight size={18} color={tokens.textSubtle} />
-                </Pressable>
+
+                  {/* Unpair — contextual to the connection, kept neutral */}
+                  <Pressable
+                    onPress={handleUnpair}
+                    className="flex-row items-center gap-md p-base border-t border-border/50 active:bg-surface-alt transition-colors"
+                  >
+                    <Link2Off size={18} color={tokens.textMuted} />
+                    <Text className="font-inter text-body text-text">Unpair Connection</Text>
+                  </Pressable>
+                </>
               ) : (
                 <View className="p-base items-center">
                   <Text className="font-inter text-caption text-text-muted text-center mb-sm">
@@ -202,109 +253,40 @@ export default function ProfileScreen() {
           <View className="mb-base">
             <Text className="font-inter-bold text-overline text-text-subtle uppercase px-md mb-xs">Preferences</Text>
             <View className="rounded-2xl border border-border bg-surface overflow-hidden shadow-sm">
-              <Pressable
-                onPress={() => handleComingSoon('Preferences')}
-                className="flex-row items-center justify-between p-base border-b border-border/50 active:bg-surface-alt transition-colors"
-              >
-                <View className="flex-row items-center gap-md">
-                  <Sliders size={20} color={tokens.primary} />
-                  <Text className="font-inter text-body text-text">Preferences & Sharing</Text>
-                </View>
-                <ChevronRight size={18} color={tokens.textSubtle} />
-              </Pressable>
-              <Pressable
-                onPress={() => handleComingSoon('Notifications')}
-                className="flex-row items-center justify-between p-base active:bg-surface-alt transition-colors"
-              >
-                <View className="flex-row items-center gap-md">
-                  <Bell size={20} color={tokens.primary} />
-                  <Text className="font-inter text-body text-text">Notifications</Text>
-                </View>
-                <ChevronRight size={18} color={tokens.textSubtle} />
-              </Pressable>
-            </View>
-          </View>
-
-          {/* Group 3: System & Privacy */}
-          <View className="mb-base">
-            <Text className="font-inter-bold text-overline text-text-subtle uppercase px-md mb-xs">System & Privacy</Text>
-            <View className="rounded-2xl border border-border bg-surface overflow-hidden shadow-sm">
-              {/* Appearance Mode Segment Selector */}
+              {/* Match system appearance */}
               <View className="flex-row items-center justify-between p-base border-b border-border/50">
-                <View className="flex-row items-center gap-md">
+                <View className="flex-row items-center gap-md flex-1">
                   <Palette size={20} color={tokens.primary} />
-                  <Text className="font-inter text-body text-text">Appearance</Text>
+                  <View className="flex-1">
+                    <Text className="font-inter text-body text-text">Match system</Text>
+                    <Text className="font-inter text-caption text-text-subtle">Follow your device's light or dark setting</Text>
+                  </View>
                 </View>
-                <View className="flex-row bg-surface-alt rounded-xl p-xs border border-border">
-                  <Pressable
-                    onPress={() => {
-                      setColorScheme('light');
-                      setThemePref('light');
-                    }}
-                    className={`px-sm py-xxs rounded-lg active:scale-95 transition-transform duration-100 ${themePref === 'light' ? 'bg-white shadow-sm' : ''}`}
-                  >
-                    <Text className={`font-inter-semibold text-caption ${themePref === 'light' ? 'text-primary' : 'text-text-muted'}`}>Light</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => {
-                      setColorScheme('dark');
-                      setThemePref('dark');
-                    }}
-                    className={`px-sm py-xxs rounded-lg active:scale-95 transition-transform duration-100 ${themePref === 'dark' ? 'bg-white shadow-sm' : ''}`}
-                  >
-                    <Text className={`font-inter-semibold text-caption ${themePref === 'dark' ? 'text-primary' : 'text-text-muted'}`}>Dark</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => {
-                      setColorScheme('system');
-                      setThemePref('system');
-                    }}
-                    className={`px-sm py-xxs rounded-lg active:scale-95 transition-transform duration-100 ${themePref === 'system' ? 'bg-white shadow-sm' : ''}`}
-                  >
-                    <Text className={`font-inter-semibold text-caption ${themePref === 'system' ? 'text-primary' : 'text-text-muted'}`}>Auto</Text>
-                  </Pressable>
-                </View>
+                <Switch
+                  value={matchSystem}
+                  onValueChange={handleMatchSystem}
+                  trackColor={{ true: tokens.primary, false: tokens.border }}
+                  thumbColor="#FFFFFF"
+                />
               </View>
 
-              <Pressable
-                onPress={() => handleComingSoon('Export Data')}
-                className="flex-row items-center justify-between p-base border-b border-border/50 active:bg-surface-alt transition-colors"
-              >
-                <View className="flex-row items-center gap-md">
-                  <Download size={20} color={tokens.primary} />
-                  <Text className="font-inter text-body text-text">Export My Data</Text>
+              {/* Dark mode override */}
+              <View className="flex-row items-center justify-between p-base border-b border-border/50">
+                <View className="flex-row items-center gap-md flex-1">
+                  <Moon size={20} color={tokens.primary} opacity={matchSystem ? 0.35 : 1} />
+                  <Text className={`font-inter text-body ${matchSystem ? 'text-text-subtle' : 'text-text'}`}>
+                    Dark mode
+                  </Text>
                 </View>
-                <ChevronRight size={18} color={tokens.textSubtle} />
-              </Pressable>
+                <Switch
+                  value={darkMode}
+                  disabled={matchSystem}
+                  onValueChange={handleDarkMode}
+                  trackColor={{ true: tokens.primary, false: tokens.border }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
 
-              {coupleId ? (
-                <Pressable
-                  onPress={handleUnpair}
-                  className="flex-row items-center p-base active:bg-surface-alt transition-colors"
-                >
-                  <View className="flex-row items-center gap-md">
-                    <Trash2 size={20} color={tokens.pass} />
-                    <Text className="font-inter-semibold text-body text-pass">Unpair Connection</Text>
-                  </View>
-                </Pressable>
-              ) : (
-                <Pressable
-                  onPress={() => handleComingSoon('Delete Account')}
-                  className="flex-row items-center p-base active:bg-surface-alt transition-colors"
-                >
-                  <View className="flex-row items-center gap-md">
-                    <Trash2 size={20} color={tokens.pass} />
-                    <Text className="font-inter-semibold text-body text-pass">Delete Account</Text>
-                  </View>
-                </Pressable>
-              )}
-            </View>
-          </View>
-
-          {/* Group 4: Legal */}
-          <View className="mb-base">
-            <Text className="font-inter-bold text-overline text-text-subtle uppercase px-md mb-xs">Legal</Text>
-            <View className="rounded-2xl border border-border bg-surface overflow-hidden shadow-sm">
               <Pressable
                 onPress={() => Alert.alert('About', 'v1.0.0\n\nBuilt with ❤️ for couples to explore, share, and cherish moments together.')}
                 className="flex-row items-center justify-between p-base active:bg-surface-alt transition-colors"
@@ -321,18 +303,81 @@ export default function ProfileScreen() {
             </View>
           </View>
 
-          {/* Logout Group */}
-          <View className="mt-base rounded-2xl border border-border bg-surface overflow-hidden shadow-sm">
-            <Pressable
-              onPress={() => signOut()}
-              className="p-base items-center justify-center active:bg-surface-alt flex-row gap-xs"
-            >
-              <LogOut size={18} color={tokens.primary} />
-              <Text className="font-inter-bold text-body-strong text-primary">Log out</Text>
-            </Pressable>
+          {/* Group 3: Account */}
+          <View className="mb-base">
+            <Text className="font-inter-bold text-overline text-text-subtle uppercase px-md mb-xs">Account</Text>
+            <View className="rounded-2xl border border-border bg-surface overflow-hidden shadow-sm">
+              <Pressable
+                onPress={() => signOut().catch(() => { /* cache already cleared; guard bounces to (auth) */ })}
+                className="flex-row items-center justify-between p-base border-b border-border/50 active:bg-surface-alt transition-colors"
+              >
+                <View className="flex-row items-center gap-md">
+                  <LogOut size={20} color={tokens.primary} />
+                  <Text className="font-inter text-body text-text">Log out</Text>
+                </View>
+                <ChevronRight size={18} color={tokens.textSubtle} />
+              </Pressable>
+              <Pressable
+                onPress={() => setDeleteModalVisible(true)}
+                className="flex-row items-center justify-between p-base active:bg-surface-alt transition-colors"
+              >
+                <View className="flex-row items-center gap-md">
+                  <Trash2 size={20} color={tokens.pass} />
+                  <Text className="font-inter-semibold text-body text-pass">Delete Account</Text>
+                </View>
+                <ChevronRight size={18} color={tokens.textSubtle} />
+              </Pressable>
+            </View>
+            <Text className="font-inter text-caption text-text-subtle px-md mt-xs">
+              Deleting your account permanently removes your data. This cannot be undone.
+            </Text>
           </View>
         </ScrollView>
       )}
+
+      {/* Delete Account — typed confirmation (GDPR / App Store) */}
+      <Modal
+        visible={deleteModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeleteModalVisible(false)}
+      >
+        <View className="flex-1 items-center justify-center bg-black/60 p-base">
+          <View className="w-full max-w-[360px] rounded-2xl border border-border bg-surface p-lg shadow-lg">
+            <Text className="mb-xs font-inter-bold text-h2 text-text">Delete Account?</Text>
+            <Text className="mb-sm font-sans text-body text-text-muted">
+              This permanently deletes your account, your photos, and the memories and plans you
+              created. Your partner's account and the memories they made are never touched.
+              This cannot be undone.
+            </Text>
+            <Text className="mb-sm font-sans text-caption text-text-muted">Type DELETE to confirm:</Text>
+            <TextField
+              label="Confirmation"
+              value={deleteConfirm}
+              onChangeText={setDeleteConfirm}
+              placeholder="DELETE"
+              autoCapitalize="characters"
+              autoCorrect={false}
+            />
+            <View className="mt-base gap-sm">
+              <Button
+                label="Delete my account"
+                onPress={confirmDeleteAccount}
+                disabled={deleteConfirm.trim().toUpperCase() !== 'DELETE' || deleting}
+                loading={deleting}
+              />
+              <Button
+                label="Cancel"
+                variant="ghost"
+                onPress={() => {
+                  setDeleteModalVisible(false);
+                  setDeleteConfirm('');
+                }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
