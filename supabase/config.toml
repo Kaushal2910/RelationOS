@@ -1,0 +1,87 @@
+# RelationOS — local Supabase stack (Docker).
+# Reference: https://supabase.com/docs/guides/local-development/cli/config
+#
+# SQL migrations in supabase/migrations are the single source of truth for the schema,
+# storage buckets, policies and RPCs. Do NOT declare buckets in this file: migrations
+# 0001–0021 own them, so `supabase db reset` reproduces the backend exactly.
+
+project_id = "relationos"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+# Public URL embedded in GoTrue JWTs and Storage signed URLs. When omitted it
+# defaults to http://127.0.0.1:54321, which works for the host and (via the
+# 10.0.2.2 alias) Android emulators. For a physical device on the LAN, make a
+# local, uncommitted edit before `supabase start`:
+#   external_url = "http://192.168.1.20:54321"
+# The CLI also supports env interpolation, but it has no fallback and fails
+# `supabase start` when the variable is unset, so it stays commented here:
+#   external_url = "env(SUPABASE_EXTERNAL_URL)"
+# `npm run env:local|emulator|lan` prints the exact restart commands.
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+health_timeout = "2m"
+
+[db.migrations]
+enabled = true
+
+[db.seed]
+# Seeded after migrations on `supabase db reset`. The single file is idempotent and
+# inserts 40 Pune places (see its header for provenance and remote image URLs).
+enabled = true
+sql_paths = ["./seed/seed_all_places.sql"]
+
+[realtime]
+enabled = true
+
+[studio]
+enabled = true
+port = 54323
+api_url = "http://127.0.0.1"
+
+# Mailpit (local SMTP catcher) — web UI on http://127.0.0.1:54324.
+[local_smtp]
+enabled = true
+port = 54324
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+# Buckets/policies intentionally omitted — see migrations 0007, 0008, 0009, 0012, 0015, 0016.
+
+[storage.s3_protocol]
+enabled = true
+
+[auth]
+enabled = true
+site_url = "relationos://"
+additional_redirect_urls = ["relationos://reset-password", "exp://**"]
+jwt_expiry = 3600
+enable_signup = true
+enable_anonymous_sign_ins = false
+minimum_password_length = 8
+
+[auth.email]
+enable_signup = true
+# Local dev: no inbox round-trip. Mailpit still captures confirmation/reset emails.
+enable_confirmations = false
+double_confirm_changes = true
+secure_password_change = false
+
+[edge_runtime]
+enabled = true
+policy = "per_worker"
+deno_version = 2
+
+[analytics]
+enabled = true
+port = 54327
+backend = "postgres"

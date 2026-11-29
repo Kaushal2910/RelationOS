@@ -35,6 +35,7 @@
     "lucide-react-native": "^1.23.0",
     "nativewind": "^4.2.6",
     "react": "19.2.3",
+    "react-dom": "19.2.3",
     "react-hook-form": "^7.80.0",
     "react-native": "0.86.2",
     "react-native-gesture-handler": "~2.32.0",
@@ -57,7 +58,10 @@
     "prettier": "^3.9.4",
     "prettier-plugin-tailwindcss": "^0.8.0",
     "tailwindcss": "^3.4.17",
-    "typescript": "~6.0.3"
+    "typescript": "~5.9.3",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~57.0.2",
+    "supabase": "2.122.1"
   },
   "scripts": {
     "expo": "node --no-experimental-strip-types node_modules/expo/bin/cli",
@@ -67,7 +71,18 @@
     "ios": "npm run expo -- run:ios",
     "web": "npm run expo -- start --web",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:status": "supabase status",
+    "db:lint": "supabase db lint --local",
+    "env:local": "node scripts/dev-env.mjs --mode=localhost",
+    "env:emulator": "node scripts/dev-env.mjs --mode=emulator",
+    "env:lan": "node scripts/dev-env.mjs --mode=lan",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format:check": "prettier --check ."
   },
   "jest": {
     "preset": "jest-expo",
