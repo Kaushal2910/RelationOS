@@ -39,7 +39,12 @@ interface UpdateProfileInput {
 export function useUpdateProfile(userId: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ displayName, city, avatarUrl, completeOnboarding }: UpdateProfileInput) => {
+    mutationFn: async ({
+      displayName,
+      city,
+      avatarUrl,
+      completeOnboarding,
+    }: UpdateProfileInput) => {
       const updates = {
         display_name: displayName,
         city,

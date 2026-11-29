@@ -16,7 +16,7 @@ function luminance(hex: string): number {
   if (!m) return 0;
   const channels = m.slice(1).map((h) => parseInt(h, 16) / 255);
   const linear = channels.map((c) =>
-    c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+    c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4),
   );
   return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
 }
@@ -65,7 +65,9 @@ describe('theme token contrast (light + dark)', () => {
         } else {
           ratio = contrast(tokens[check.fg], tokens[check.bg]);
         }
-        console.log(`  [${name}] ${check.label}: ${ratio.toFixed(2)}:1${note} — target ${check.target}:1`);
+        console.log(
+          `  [${name}] ${check.label}: ${ratio.toFixed(2)}:1${note} — target ${check.target}:1`,
+        );
         expect(ratio).toBeGreaterThanOrEqual(check.target);
       }
     }

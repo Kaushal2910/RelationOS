@@ -16,7 +16,8 @@ const envSchema = z.object({
     .string()
     .min(1, 'EXPO_PUBLIC_SUPABASE_KEY is required')
     .refine((k) => /^sb_publishable_/.test(k) || k.includes('eyJ'), {
-      message: 'EXPO_PUBLIC_SUPABASE_KEY must be a publishable/anon key (not the secret service_role key)',
+      message:
+        'EXPO_PUBLIC_SUPABASE_KEY must be a publishable/anon key (not the secret service_role key)',
     }),
 });
 
@@ -31,7 +32,7 @@ if (!parsed.success) {
   const issues = parsed.error.issues.map((i) => `  • ${i.path.join('.')}: ${i.message}`).join('\n');
   throw new Error(
     `[env] Invalid configuration — app cannot start:\n${issues}\n\n` +
-      'Check your .env file matches .env.example. Restart with `npx expo start -c`.'
+      'Check your .env file matches .env.example. Restart with `npx expo start -c`.',
   );
 }
 

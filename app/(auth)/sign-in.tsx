@@ -15,7 +15,11 @@ export default function SignInScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const { control, handleSubmit, formState: { errors } } = useForm<SignInValues>({
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<SignInValues>({
     resolver: zodResolver(signInSchema),
     defaultValues: { email: '', password: '' },
   });
@@ -39,7 +43,12 @@ export default function SignInScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
-        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, paddingTop: insets.top + 24 }}
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: 'center',
+          padding: 24,
+          paddingTop: insets.top + 24,
+        }}
         keyboardShouldPersistTaps="handled"
       >
         <Text className="mb-xs font-display text-h1 text-text">Welcome back</Text>

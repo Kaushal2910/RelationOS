@@ -54,7 +54,7 @@ export function MatchOverlay() {
         Animated.sequence([
           Animated.timing(val, { toValue: -20, duration: 1500, useNativeDriver: true }),
           Animated.timing(val, { toValue: 0, duration: 1500, useNativeDriver: true }),
-        ])
+        ]),
       );
 
     const loops = [makeLoop(heart1Y), makeLoop(heart2Y), makeLoop(heart3Y)];
@@ -86,26 +86,33 @@ export function MatchOverlay() {
     <View style={StyleSheet.absoluteFill} className="z-50 items-center justify-center">
       {/* Scrim */}
       <Pressable onPress={onKeepSwiping} style={StyleSheet.absoluteFill}>
-        <View
-          style={[StyleSheet.absoluteFill, { backgroundColor: tokens.overlay }]}
-        />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: tokens.overlay }]} />
       </Pressable>
 
       {/* Floating hearts (decoration) */}
       <Animated.View
-        style={[styles.floatingHeart, { top: '15%', left: '10%', transform: [{ translateY: heart1Y }] }]}
+        style={[
+          styles.floatingHeart,
+          { top: '15%', left: '10%', transform: [{ translateY: heart1Y }] },
+        ]}
         pointerEvents="none"
       >
         <Heart size={28} color={tokens.primary} fill={tokens.primary} opacity={0.3} />
       </Animated.View>
       <Animated.View
-        style={[styles.floatingHeart, { top: '60%', right: '15%', transform: [{ translateY: heart2Y }] }]}
+        style={[
+          styles.floatingHeart,
+          { top: '60%', right: '15%', transform: [{ translateY: heart2Y }] },
+        ]}
         pointerEvents="none"
       >
         <Heart size={22} color={tokens.primary} fill={tokens.primary} opacity={0.2} />
       </Animated.View>
       <Animated.View
-        style={[styles.floatingHeart, { bottom: '20%', left: '20%', transform: [{ translateY: heart3Y }] }]}
+        style={[
+          styles.floatingHeart,
+          { bottom: '20%', left: '20%', transform: [{ translateY: heart3Y }] },
+        ]}
         pointerEvents="none"
       >
         <Heart size={18} color={tokens.primary} fill={tokens.primary} opacity={0.25} />
@@ -141,10 +148,8 @@ export function MatchOverlay() {
           >
             It&apos;s a Match! 💞
           </Text>
-          <Text className="mb-xs font-inter-semibold text-h3 text-text">
-            {place.name}
-          </Text>
-          <Text className="mb-lg font-sans text-body text-text-muted capitalize">
+          <Text className="mb-xs font-inter-semibold text-h3 text-text">{place.name}</Text>
+          <Text className="mb-lg font-sans text-body capitalize text-text-muted">
             {place.category.replace(/_/g, ' ')}
           </Text>
 

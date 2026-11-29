@@ -36,9 +36,29 @@ export function detectSnapImageType(fileUri: string): string | null {
 
 /** File extensions that are definitely NOT a snap image (fast-path reject). */
 const KNOWN_NON_IMAGE_EXT = new Set([
-  'mp4', 'mov', 'avi', 'mkv', 'webm', 'm4v', '3gp',
-  'mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac',
-  'zip', 'pdf', 'txt', 'csv', 'json', 'xml', 'doc', 'docx', 'html', 'htm',
+  'mp4',
+  'mov',
+  'avi',
+  'mkv',
+  'webm',
+  'm4v',
+  '3gp',
+  'mp3',
+  'wav',
+  'm4a',
+  'aac',
+  'ogg',
+  'flac',
+  'zip',
+  'pdf',
+  'txt',
+  'csv',
+  'json',
+  'xml',
+  'doc',
+  'docx',
+  'html',
+  'htm',
 ]);
 
 /**
@@ -87,7 +107,7 @@ async function createDailySnap(
   senderId: string,
   fileUri: string,
   caption: string | null,
-  viewMode: 'once' | 'twice'
+  viewMode: 'once' | 'twice',
 ): Promise<DailySnapRow> {
   // Fast-path: obviously non-image files never reach the network.
   const typeError = validateSnapImage(fileUri);
@@ -120,8 +140,7 @@ async function createDailySnap(
   // that is clearly not an image is rejected before upload.
   const reportedMime = (blob.type || '').trim().toLowerCase();
   const isImage =
-    (reportedMime && reportedMime.startsWith('image/')) ||
-    (!reportedMime && extMime !== null);
+    (reportedMime && reportedMime.startsWith('image/')) || (!reportedMime && extMime !== null);
   if (!isImage) {
     throw new Error('Unsupported file type. Daily snaps must be an image (JPEG, PNG, HEIC, WebP).');
   }
@@ -163,7 +182,7 @@ export function useActiveSnaps(coupleId: string | undefined, userId: string | un
       const snaps = await fetchActiveSnaps(coupleId as string);
 
       // Filter out snaps that are already fully viewed by the current user
-      const filtered = snaps.filter(snap => {
+      const filtered = snaps.filter((snap) => {
         const isSender = snap.sender_id === userId;
         const limit = snap.view_mode === 'once' ? 1 : 2;
         // The sender can see their own sent snaps in history, but partner is constrained by views_count
@@ -184,7 +203,7 @@ export function useActiveSnaps(coupleId: string | undefined, userId: string | un
             logger.error('[useActiveSnaps] URL signing failed', e);
             return snap;
           }
-        })
+        }),
       );
 
       return resolved as DailySnapWithUrl[];
@@ -225,7 +244,10 @@ export function useViewDailySnap(coupleId: string | undefined) {
       if (fullyViewed && mediaPath) {
         // Hard-delete the storage object once the snap is fully consumed —
         // previously the file lingered forever (soft-delete only).
-        await supabase.storage.from('daily-snaps').remove([mediaPath]).catch(() => {});
+        await supabase.storage
+          .from('daily-snaps')
+          .remove([mediaPath])
+          .catch(() => {});
       }
       return fullyViewed;
     },

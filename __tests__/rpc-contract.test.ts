@@ -97,8 +97,12 @@ describe('execute grants (0019)', () => {
   });
 
   it('grants authenticated execute (and keeps service_role for server tooling)', () => {
-    expect(M0019).toMatch(/grant\s+execute on function public\.get_deck_for_user\([^)]*\) to authenticated/);
-    expect(M0019).toMatch(/grant execute on function public\.get_deck_for_user\([^)]*\) to service_role/);
+    expect(M0019).toMatch(
+      /grant\s+execute on function public\.get_deck_for_user\([^)]*\) to authenticated/,
+    );
+    expect(M0019).toMatch(
+      /grant execute on function public\.get_deck_for_user\([^)]*\) to service_role/,
+    );
   });
 });
 
@@ -110,7 +114,9 @@ describe('get_wishlist_for_user (0015)', () => {
   });
 
   it('grants execute to authenticated only', () => {
-    expect(M0015).toMatch(/grant execute on function get_wishlist_for_user\(uuid\) to authenticated/);
+    expect(M0015).toMatch(
+      /grant execute on function get_wishlist_for_user\(uuid\) to authenticated/,
+    );
   });
 });
 
@@ -150,7 +156,9 @@ describe('view_daily_snap (0020)', () => {
     expect(M0020).toMatch(/current_couple_id/);
     expect(M0020).toMatch(/sender_id = v_uid/);
     expect(M0020).toMatch(revokePattern('public.view_daily_snap(uuid)'));
-    expect(M0020).toMatch(/grant execute on function public\.view_daily_snap\(uuid\) to authenticated/);
+    expect(M0020).toMatch(
+      /grant execute on function public\.view_daily_snap\(uuid\) to authenticated/,
+    );
   });
 });
 
@@ -159,7 +167,9 @@ describe('sign_media_urls (0020)', () => {
     expect(M0020).toMatch(/create or replace function public\.sign_media_urls\(p_paths text\[\]\)/);
     expect(M0020).toMatch(/not_authorized/);
     expect(M0020).toMatch(revokePattern('public.sign_media_urls(text[])'));
-    expect(M0020).toMatch(/grant execute on function public\.sign_media_urls\(text\[\]\) to authenticated/);
+    expect(M0020).toMatch(
+      /grant execute on function public\.sign_media_urls\(text\[\]\) to authenticated/,
+    );
   });
 });
 
@@ -197,7 +207,9 @@ describe('error_logs table (0021)', () => {
   });
 
   it('only lets authenticated users INSERT their own rows (user_id = auth.uid())', () => {
-    expect(M0021).toMatch(/"error_logs insert own"\s+on public\.error_logs\s+for insert to authenticated/);
+    expect(M0021).toMatch(
+      /"error_logs insert own"\s+on public\.error_logs\s+for insert to authenticated/,
+    );
     expect(M0021).toMatch(/with check \(user_id = auth\.uid\(\)\)/);
   });
 

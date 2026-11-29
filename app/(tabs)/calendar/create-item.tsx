@@ -17,7 +17,16 @@ import { useDataScope } from '../../../lib/dataScope';
 const schema = z.object({
   title: z.string().min(1, 'Title is required'),
   starts_at: z.date(),
-  type: z.enum(['date', 'anniversary', 'birthday', 'trip', 'movie_night', 'reservation', 'event', 'other']),
+  type: z.enum([
+    'date',
+    'anniversary',
+    'birthday',
+    'trip',
+    'movie_night',
+    'reservation',
+    'event',
+    'other',
+  ]),
   place_id: z.string().nullable(),
   notes: z.string().nullable(),
 });
@@ -45,7 +54,12 @@ export default function CreateCalendarItemScreen() {
   const { data: wishlist } = useWishlistForUser(userId);
   const { mutate: createItem, isPending } = useCreateCalendarItem(scope);
 
-  const { control, handleSubmit, setValue, formState: { errors } } = useForm<FormValues>({
+  const {
+    control,
+    handleSubmit,
+    setValue,
+    formState: { errors },
+  } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       title: '',
@@ -79,14 +93,14 @@ export default function CreateCalendarItemScreen() {
       },
       {
         onSuccess: () => router.back(),
-      }
+      },
     );
   };
 
   return (
     <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
       {/* Header */}
-      <View className="px-base pb-sm pt-sm border-b border-border flex-row justify-between items-center">
+      <View className="flex-row items-center justify-between border-b border-border px-base pb-sm pt-sm">
         <Text className="font-inter-bold text-h2 text-text">New Plan</Text>
         <Pressable onPress={() => router.back()} accessibilityRole="button">
           <Text className="font-inter text-body text-primary">Cancel</Text>
@@ -131,7 +145,9 @@ export default function CreateCalendarItemScreen() {
                       active ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
                     ].join(' ')}
                   >
-                    <Text className={`font-inter-medium text-caption ${active ? 'text-primary' : 'text-text-muted'}`}>
+                    <Text
+                      className={`font-inter-medium text-caption ${active ? 'text-primary' : 'text-text-muted'}`}
+                    >
                       {t.label}
                     </Text>
                   </Pressable>
@@ -185,7 +201,9 @@ export default function CreateCalendarItemScreen() {
 
         {/* Wishlist place select with Search */}
         <View className="mb-base mt-sm">
-          <Text className="mb-xs font-inter-medium text-label text-text-muted">Link a Saved Spot</Text>
+          <Text className="mb-xs font-inter-medium text-label text-text-muted">
+            Link a Saved Spot
+          </Text>
 
           <Controller
             control={control}
@@ -213,11 +231,7 @@ export default function CreateCalendarItemScreen() {
         />
 
         <View className="mt-base">
-          <Button
-            label="Save Plan"
-            onPress={handleSubmit(onSubmit)}
-            loading={isPending}
-          />
+          <Button label="Save Plan" onPress={handleSubmit(onSubmit)} loading={isPending} />
         </View>
       </ScrollView>
     </View>

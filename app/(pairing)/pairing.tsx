@@ -101,7 +101,7 @@ export default function PairingScreen() {
         async () => {
           await mergeAndCelebrate();
           refreshProfile();
-        }
+        },
       )
       .subscribe();
     return () => {

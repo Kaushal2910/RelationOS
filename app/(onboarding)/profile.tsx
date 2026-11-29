@@ -83,12 +83,16 @@ export default function OnboardingProfileScreen() {
 
       <View className="flex-1" />
 
+      <Button label="Continue" onPress={onSubmit} loading={updateProfile.isPending} />
       <Button
-        label="Continue"
-        onPress={onSubmit}
-        loading={updateProfile.isPending}
+        label="Sign out"
+        variant="ghost"
+        onPress={() =>
+          signOut().catch(() => {
+            /* best-effort; cache already cleared */
+          })
+        }
       />
-      <Button label="Sign out" variant="ghost" onPress={() => signOut().catch(() => { /* best-effort; cache already cleared */ })} />
     </View>
   );
 }

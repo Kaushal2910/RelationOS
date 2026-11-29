@@ -51,7 +51,7 @@ jest.mock('../lib/supabase', () => {
         resend: jest.fn(),
         resetPasswordForEmail: jest.fn(),
         getSession: jest.fn(() =>
-          Promise.resolve({ data: { session: { user: { id: 'u1' } } }, error: null })
+          Promise.resolve({ data: { session: { user: { id: 'u1' } } }, error: null }),
         ),
       },
       rpc: jest.fn(),
@@ -144,7 +144,10 @@ describe('signInWithEmail', () => {
   it('passes email + password through', async () => {
     (auth.signInWithPassword as jest.Mock).mockResolvedValue({ data: {}, error: null });
     await signInWithEmail('a@b.com', 'password1');
-    expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: 'a@b.com', password: 'password1' });
+    expect(auth.signInWithPassword).toHaveBeenCalledWith({
+      email: 'a@b.com',
+      password: 'password1',
+    });
   });
 
   it('throws on invalid credentials', async () => {

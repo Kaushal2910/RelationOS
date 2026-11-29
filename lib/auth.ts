@@ -27,7 +27,7 @@ export interface SignUpResult {
 export async function signUpWithEmail(
   email: string,
   password: string,
-  displayName: string
+  displayName: string,
 ): Promise<SignUpResult> {
   const { data, error } = await supabase.auth.signUp({
     email,
@@ -70,10 +70,7 @@ export async function signOut(): Promise<void> {
 async function deleteOwnStorageFiles(userId: string): Promise<void> {
   try {
     const [memoriesRes, snapsRes, profileRes] = await Promise.all([
-      supabase
-        .from('memories')
-        .select('media:memory_media(url)')
-        .eq('created_by', userId),
+      supabase.from('memories').select('media:memory_media(url)').eq('created_by', userId),
       supabase.from('daily_snaps').select('media_path').eq('sender_id', userId),
       supabase.from('profiles').select('avatar_url').eq('id', userId).maybeSingle(),
     ]);
@@ -144,13 +141,10 @@ export async function resendVerificationEmail(email: string): Promise<void> {
  * redirects to `redirectTo` with recovery tokens in the URL hash; the
  * reset-password screen picks those up and lets the user choose a new password.
  */
-export async function sendPasswordResetEmail(
-  email: string,
-  redirectTo?: string
-): Promise<void> {
+export async function sendPasswordResetEmail(email: string, redirectTo?: string): Promise<void> {
   const { error } = await supabase.auth.resetPasswordForEmail(
     email,
-    redirectTo ? { redirectTo } : undefined
+    redirectTo ? { redirectTo } : undefined,
   );
   if (error) throw error;
 }

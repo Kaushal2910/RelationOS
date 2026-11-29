@@ -37,10 +37,15 @@ export function PlaceCardBody({ place, onInfoPress }: { place: Place; onInfoPres
 
         {/* bottom scrim for on-image text legibility */}
         <View className="absolute inset-x-0 bottom-0 h-1/2 justify-end bg-black/50 p-lg">
-          <Text className="mb-xs font-inter-semibold text-overline uppercase text-white/90" numberOfLines={1}>
+          <Text
+            className="mb-xs font-inter-semibold text-overline uppercase text-white/90"
+            numberOfLines={1}
+          >
             {place.category.replace(/_/g, ' ')}
           </Text>
-          <Text className="mb-xs font-inter-bold text-h3 text-white" numberOfLines={2}>{place.name}</Text>
+          <Text className="mb-xs font-inter-bold text-h3 text-white" numberOfLines={2}>
+            {place.name}
+          </Text>
 
           <View className="flex-row flex-wrap items-center gap-sm">
             {price ? (

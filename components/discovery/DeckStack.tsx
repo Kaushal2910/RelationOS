@@ -32,7 +32,12 @@ export function DeckStack() {
   const userId = useSessionStore((s) => s.session?.user.id);
   const filters = useDiscoveryStore((s) => s.filters);
 
-  const { data: places, isLoading, isError, refetch } = useDeck({
+  const {
+    data: places,
+    isLoading,
+    isError,
+    refetch,
+  } = useDeck({
     userId,
     city: filters.city,
     moods: filters.moods,
@@ -116,7 +121,7 @@ export function DeckStack() {
           swipeInFlight.current = false;
         });
     },
-    [currentIndex, safePlaces, userId, qc, filters, advanceDeck]
+    [currentIndex, safePlaces, userId, qc, filters, advanceDeck],
   );
 
   // ── 4 states ──────────────────────────────────────────────────────────
@@ -124,7 +129,9 @@ export function DeckStack() {
   if (isLoading) {
     return (
       <View className="flex-1 items-center justify-center px-base" style={styles.stackContainer}>
-        <View style={[styles.cardSlot, { width: cardWidth, height: cardHeight, alignSelf: 'center' }]}>
+        <View
+          style={[styles.cardSlot, { width: cardWidth, height: cardHeight, alignSelf: 'center' }]}
+        >
           <PlaceCardSkeleton />
         </View>
       </View>
@@ -211,7 +218,10 @@ export function DeckStack() {
 
         {/* Gesture tutorial — auto-plays over the card, dismisses on first touch */}
         {showHint ? (
-          <GestureHint travel={Math.round(cardWidth * 0.42)} onFinished={() => setShowHint(false)} />
+          <GestureHint
+            travel={Math.round(cardWidth * 0.42)}
+            onFinished={() => setShowHint(false)}
+          />
         ) : null}
       </View>
     </View>

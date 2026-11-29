@@ -12,9 +12,7 @@ export const emailSchema = z
   .email('That doesn’t look like a valid email');
 
 // Supabase's default minimum is 6; we ask for 8 for a little more safety.
-export const passwordSchema = z
-  .string()
-  .min(8, 'Use at least 8 characters');
+export const passwordSchema = z.string().min(8, 'Use at least 8 characters');
 
 export const signInSchema = z.object({
   email: emailSchema,

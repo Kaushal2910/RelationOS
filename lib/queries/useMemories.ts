@@ -10,8 +10,7 @@ import type { Place } from '../../types/place';
 
 export const memoryKeys = {
   byScope: (scope: DataScope) => ['memories', scopeKey(scope)] as const,
-  byDate: (scope: DataScope, date: string) =>
-    ['memories', scopeKey(scope), date] as const,
+  byDate: (scope: DataScope, date: string) => ['memories', scopeKey(scope), date] as const,
   byMonth: (scope: DataScope, monthStart: string, monthEnd: string) =>
     ['memories', scopeKey(scope), 'month', monthStart, monthEnd] as const,
   byId: (memoryId: string | undefined) => ['memories', memoryId] as const,
@@ -22,15 +21,10 @@ export interface Memory extends MemoryRow {
   media: MemoryMediaRow[];
 }
 
-async function fetchMemoriesByDate(
-  scope: DataScope,
-  date: string
-): Promise<Memory[]> {
+async function fetchMemoriesByDate(scope: DataScope, date: string): Promise<Memory[]> {
   const { data, error } = await applyScope(
-    supabase
-      .from('memories')
-      .select('*, place:places(*), media:memory_media(*)'),
-    scope
+    supabase.from('memories').select('*, place:places(*), media:memory_media(*)'),
+    scope,
   )
     .eq('memory_date', date)
     .is('deleted_at', null)
@@ -53,7 +47,7 @@ async function fetchMemoryById(memoryId: string): Promise<Memory> {
 
 async function createMemory(
   scope: DataScope,
-  memory: Omit<MemoryRow, 'id' | 'couple_id' | 'created_at' | 'updated_at' | 'deleted_at'>
+  memory: Omit<MemoryRow, 'id' | 'couple_id' | 'created_at' | 'updated_at' | 'deleted_at'>,
 ): Promise<Memory> {
   const { data, error } = await supabase
     .from('memories')
@@ -65,10 +59,7 @@ async function createMemory(
   return data as Memory;
 }
 
-async function updateMemory(
-  id: string,
-  updates: Partial<MemoryRow>
-): Promise<Memory> {
+async function updateMemory(id: string, updates: Partial<MemoryRow>): Promise<Memory> {
   const { data, error } = await supabase
     .from('memories')
     .update({ ...updates, updated_at: new Date().toISOString() })
@@ -93,10 +84,7 @@ async function deleteMemory(id: string): Promise<void> {
  * Memories on a specific date for the caller's scope
  * (couple-shared when paired, own rows when solo).
  */
-export function useMemoriesByDate(
-  scope: DataScope,
-  date: string
-) {
+export function useMemoriesByDate(scope: DataScope, date: string) {
   return useQuery({
     queryKey: memoryKeys.byDate(scope, date),
     queryFn: () => fetchMemoriesByDate(scope, date),
@@ -125,8 +113,9 @@ export function useCreateMemory(scope: DataScope) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (memory: Omit<MemoryRow, 'id' | 'couple_id' | 'created_at' | 'updated_at' | 'deleted_at'>) =>
-      createMemory(scope, memory),
+    mutationFn: (
+      memory: Omit<MemoryRow, 'id' | 'couple_id' | 'created_at' | 'updated_at' | 'deleted_at'>,
+    ) => createMemory(scope, memory),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: memoryKeys.byScope(scope) });
     },
@@ -165,10 +154,8 @@ export function useDeleteMemory(scope: DataScope) {
 
 async function fetchRecentMemories(scope: DataScope, limit = 5): Promise<Memory[]> {
   const { data, error } = await applyScope(
-    supabase
-      .from('memories')
-      .select('*, place:places(*), media:memory_media(*)'),
-    scope
+    supabase.from('memories').select('*, place:places(*), media:memory_media(*)'),
+    scope,
   )
     .is('deleted_at', null)
     .order('memory_date', { ascending: false })
@@ -193,10 +180,8 @@ export function useRecentMemories(scope: DataScope, limit = 5) {
 
 async function fetchLatestMemory(scope: DataScope): Promise<Memory | null> {
   const { data, error } = await applyScope(
-    supabase
-      .from('memories')
-      .select('*, place:places(*), media:memory_media(*)'),
-    scope
+    supabase.from('memories').select('*, place:places(*), media:memory_media(*)'),
+    scope,
   )
     .is('deleted_at', null)
     .order('memory_date', { ascending: false })

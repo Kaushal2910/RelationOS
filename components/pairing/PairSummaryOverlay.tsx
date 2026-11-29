@@ -40,7 +40,7 @@ export function PairSummaryOverlay() {
 
   const close = () => {
     Animated.timing(opacity, { toValue: 0, duration: 150, useNativeDriver: true }).start(() =>
-      dismiss()
+      dismiss(),
     );
   };
 

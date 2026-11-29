@@ -6,7 +6,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { ArrowLeft, Lock, Pencil, Plus, Trash2 } from 'lucide-react-native';
-import { useMemoryById, useUpdateMemory, useDeleteMemory, memoryKeys } from '../../../lib/queries/useMemories';
+import {
+  useMemoryById,
+  useUpdateMemory,
+  useDeleteMemory,
+  memoryKeys,
+} from '../../../lib/queries/useMemories';
 import { usePartnerProfile } from '../../../lib/queries/useProfile';
 import { useDataScope } from '../../../lib/dataScope';
 import { getSignedMemoryUrls, uploadMemoryPhoto, deleteMemoryPhoto } from '../../../lib/storage';
@@ -48,10 +53,10 @@ export default function MemoryDetailScreen() {
               { id: memory.id, updates: { couple_id: scope.coupleId } },
               {
                 onError: (err) => Alert.alert('Could not share memory', err.message),
-              }
+              },
             ),
         },
-      ]
+      ],
     );
   };
 
@@ -121,7 +126,10 @@ export default function MemoryDetailScreen() {
                 .from('memory_media')
                 .delete()
                 .eq('memory_id', memory.id)
-                .then(() => {}, () => {});
+                .then(
+                  () => {},
+                  () => {},
+                );
               memory.media.forEach((m) => deleteMemoryPhoto(m.url).catch(() => {}));
               router.back();
             },
@@ -140,7 +148,7 @@ export default function MemoryDetailScreen() {
 
   if (isLoading) {
     return (
-      <View className="flex-1 bg-bg items-center justify-center">
+      <View className="flex-1 items-center justify-center bg-bg">
         <ActivityIndicator size="large" color={tokens.primary} />
       </View>
     );
@@ -148,7 +156,7 @@ export default function MemoryDetailScreen() {
 
   if (!memory) {
     return (
-      <View className="flex-1 bg-bg items-center justify-center p-base">
+      <View className="flex-1 items-center justify-center bg-bg p-base">
         <Text className="font-sans text-body text-text-muted">Memory not found</Text>
         <Button label="Go Back" onPress={() => router.back()} />
       </View>
@@ -162,7 +170,7 @@ export default function MemoryDetailScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
       >
         {/* Photo carousel/header */}
-        <View className="h-64 bg-surface-variant flex-row">
+        <View className="bg-surface-variant h-64 flex-row">
           {memory.media.map((m) => {
             const signedUrl = urls.get(m.url);
             if (!signedUrl) return null;
@@ -176,26 +184,30 @@ export default function MemoryDetailScreen() {
             );
           })}
           {memory.media.length === 0 && (
-            <View className="flex-1 h-full items-center justify-center bg-surface-alt">
+            <View className="h-full flex-1 items-center justify-center bg-surface-alt">
               <Text className="font-sans text-caption text-text-subtle">No Photos</Text>
             </View>
           )}
         </View>
 
         <View className="p-base">
-          <Text className="font-inter-semibold text-caption text-primary uppercase tracking-wider">
+          <Text className="font-inter-semibold text-caption uppercase tracking-wider text-primary">
             {memory.memory_date}
           </Text>
-          <Text className="font-inter-bold text-h1 text-text mt-xs">{memory.title || 'Date Memory'}</Text>
+          <Text className="mt-xs font-inter-bold text-h1 text-text">
+            {memory.title || 'Date Memory'}
+          </Text>
 
           {/* Visibility: private memories can be shared with the partner explicitly */}
           {isPrivate ? (
-            <View className="mt-sm flex-row items-center gap-xs self-start px-sm py-xs bg-surface-alt border border-border rounded-pill">
+            <View className="mt-sm flex-row items-center gap-xs self-start rounded-pill border border-border bg-surface-alt px-sm py-xs">
               <Lock size={12} color={tokens.textMuted} />
-              <Text className="font-inter-medium text-caption text-text-muted">Private — only you</Text>
+              <Text className="font-inter-medium text-caption text-text-muted">
+                Private — only you
+              </Text>
             </View>
           ) : memory.couple_id ? (
-            <View className="mt-sm self-start px-sm py-xs bg-secondary-soft border border-secondary/20 rounded-pill">
+            <View className="mt-sm self-start rounded-pill border border-secondary/20 bg-secondary-soft px-sm py-xs">
               <Text className="font-inter-medium text-caption text-secondary">
                 Shared with {partner?.display_name?.split(' ')[0] ?? 'your partner'}
               </Text>
@@ -203,11 +215,15 @@ export default function MemoryDetailScreen() {
           ) : null}
 
           {memory.place && (
-            <View className="mt-sm self-start px-sm py-xs bg-surface-alt border border-border rounded-pill">
-              <Text className="font-inter-medium text-caption text-text-muted">{memory.place.name}</Text>
+            <View className="mt-sm self-start rounded-pill border border-border bg-surface-alt px-sm py-xs">
+              <Text className="font-inter-medium text-caption text-text-muted">
+                {memory.place.name}
+              </Text>
             </View>
           )}
-          <Text className="font-sans text-body text-text mt-base leading-relaxed">{memory.note}</Text>
+          <Text className="mt-base font-sans text-body leading-relaxed text-text">
+            {memory.note}
+          </Text>
 
           {canShare ? (
             <View className="mt-lg">

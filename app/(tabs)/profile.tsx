@@ -1,5 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Text, View, ScrollView, ActivityIndicator, Alert, Pressable, Modal, Switch } from 'react-native';
+import {
+  Text,
+  View,
+  ScrollView,
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  Modal,
+  Switch,
+} from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -48,7 +57,10 @@ export default function ProfileScreen() {
   const coupleId = profile?.couple_id;
 
   const { data: couple, isLoading: isLoadingCouple } = useCouple(coupleId ?? undefined);
-  const { data: partner, isLoading: isLoadingPartner } = usePartnerProfile(userId, coupleId ?? undefined);
+  const { data: partner, isLoading: isLoadingPartner } = usePartnerProfile(
+    userId,
+    coupleId ?? undefined,
+  );
 
   // Mutations
   const unpair = useUnpair(userId);
@@ -67,7 +79,7 @@ export default function ProfileScreen() {
     } catch (err) {
       Alert.alert(
         'Could not delete account',
-        err instanceof Error ? err.message : 'Something went wrong. Try again.'
+        err instanceof Error ? err.message : 'Something went wrong. Try again.',
       );
     } finally {
       setDeleting(false);
@@ -82,7 +94,7 @@ export default function ProfileScreen() {
     if (!couple?.last_streak_date) return 0;
     try {
       const days = differenceInDays(new Date(), parseISO(couple.last_streak_date));
-      return days <= 1 ? (couple.streak_count || 0) : 0;
+      return days <= 1 ? couple.streak_count || 0 : 0;
     } catch {
       return 0;
     }
@@ -99,11 +111,12 @@ export default function ProfileScreen() {
           style: 'destructive',
           onPress: () => {
             unpair.mutate(undefined, {
-              onError: (err) => Alert.alert('Error', err instanceof Error ? err.message : 'Failed to unpair'),
+              onError: (err) =>
+                Alert.alert('Error', err instanceof Error ? err.message : 'Failed to unpair'),
             });
           },
         },
-      ]
+      ],
     );
   };
 
@@ -142,11 +155,15 @@ export default function ProfileScreen() {
       ) : (
         <ScrollView
           className="flex-1"
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 24, paddingBottom: insets.bottom + 100 }}
+          contentContainerStyle={{
+            paddingHorizontal: 16,
+            paddingTop: 24,
+            paddingBottom: insets.bottom + 100,
+          }}
           showsVerticalScrollIndicator={false}
         >
           {/* Profile Header */}
-          <View className="items-center mb-xl">
+          <View className="mb-xl items-center">
             <View className="relative mb-md items-center justify-center">
               {/* Gradient halo behind the avatar (primary → secondary) */}
               <LinearGradient
@@ -167,24 +184,32 @@ export default function ProfileScreen() {
                   elevation: 8,
                 }}
               />
-              <View className="w-24 h-24 rounded-full border-4 border-white shadow-md overflow-hidden bg-surface-alt items-center justify-center">
+              <View className="h-24 w-24 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-surface-alt shadow-md">
                 {profile?.avatar_url ? (
-                  <Image source={{ uri: profile.avatar_url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+                  <Image
+                    source={{ uri: profile.avatar_url }}
+                    style={{ width: '100%', height: '100%' }}
+                    contentFit="cover"
+                  />
                 ) : (
                   <User size={48} color={tokens.textMuted} />
                 )}
               </View>
-              <View className="absolute bottom-0 right-0 bg-primary w-7 h-7 rounded-full flex items-center justify-center border-2 border-white shadow-sm">
+              <View className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-primary shadow-sm">
                 <Check size={14} color="#ffffff" strokeWidth={3} />
               </View>
             </View>
 
             <View className="items-center">
-              <Text className="font-inter-bold text-h1 text-text">{profile?.display_name ?? 'Your Name'}</Text>
-              <Text className="font-sans text-body text-text-muted mt-xxs">{profile?.city ?? 'Pune'}</Text>
+              <Text className="font-inter-bold text-h1 text-text">
+                {profile?.display_name ?? 'Your Name'}
+              </Text>
+              <Text className="mt-xxs font-sans text-body text-text-muted">
+                {profile?.city ?? 'Pune'}
+              </Text>
               <Pressable
                 onPress={() => router.push('/profile/edit' as any)}
-                className="mt-base px-6 py-2 rounded-full border border-primary active:bg-primary-soft active:scale-95 transition-transform duration-150"
+                className="mt-base rounded-full border border-primary px-6 py-2 transition-transform duration-150 active:scale-95 active:bg-primary-soft"
               >
                 <Text className="font-inter-semibold text-caption text-primary">Edit Profile</Text>
               </Pressable>
@@ -193,33 +218,45 @@ export default function ProfileScreen() {
 
           {/* Group 1: Connection & Partner */}
           <View className="mb-base">
-            <Text className="font-inter-bold text-overline text-text-subtle uppercase px-md mb-xs">Connection</Text>
-            <View className="rounded-2xl border border-border bg-surface overflow-hidden shadow-sm">
+            <Text className="mb-xs px-md font-inter-bold text-overline uppercase text-text-subtle">
+              Connection
+            </Text>
+            <View className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
               {coupleId ? (
                 <>
                   {/* Partner card — real status, not placeholder copy */}
                   <View className="flex-row items-center gap-md p-base">
-                    <View className="w-14 h-14 rounded-full overflow-hidden bg-surface-alt items-center justify-center">
+                    <View className="h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-surface-alt">
                       {partner?.avatar_url ? (
-                        <Image source={{ uri: partner.avatar_url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+                        <Image
+                          source={{ uri: partner.avatar_url }}
+                          style={{ width: '100%', height: '100%' }}
+                          contentFit="cover"
+                        />
                       ) : (
                         <User size={26} color={tokens.textMuted} />
                       )}
                     </View>
                     <View className="flex-1">
-                      <Text className="font-inter-bold text-body-strong text-text">{partner?.display_name ?? 'Partner Name'}</Text>
-                      <View className="flex-row items-center gap-xs mt-xxs flex-wrap">
-                        <View className="w-2 h-2 rounded-full bg-like" />
+                      <Text className="font-inter-bold text-body-strong text-text">
+                        {partner?.display_name ?? 'Partner Name'}
+                      </Text>
+                      <View className="mt-xxs flex-row flex-wrap items-center gap-xs">
+                        <View className="h-2 w-2 rounded-full bg-like" />
                         <Text className="font-inter text-caption text-text-muted">Connected</Text>
                         {streak > 0 ? (
-                          <View className="flex-row items-center gap-xxs">
+                          <View className="gap-xxs flex-row items-center">
                             <Flame size={13} color={tokens.primary} fill={tokens.primary} />
-                            <Text className="font-inter-medium text-caption text-primary">{streak}-day streak</Text>
+                            <Text className="font-inter-medium text-caption text-primary">
+                              {streak}-day streak
+                            </Text>
                           </View>
                         ) : null}
                       </View>
                       {pairedSince ? (
-                        <Text className="font-inter text-caption text-text-subtle mt-xxs">Together since {pairedSince}</Text>
+                        <Text className="font-inter mt-xxs text-caption text-text-subtle">
+                          Together since {pairedSince}
+                        </Text>
                       ) : null}
                     </View>
                   </View>
@@ -227,22 +264,24 @@ export default function ProfileScreen() {
                   {/* Unpair — contextual to the connection, kept neutral */}
                   <Pressable
                     onPress={handleUnpair}
-                    className="flex-row items-center gap-md p-base border-t border-border/50 active:bg-surface-alt transition-colors"
+                    className="flex-row items-center gap-md border-t border-border/50 p-base transition-colors active:bg-surface-alt"
                   >
                     <Link2Off size={18} color={tokens.textMuted} />
                     <Text className="font-inter text-body text-text">Unpair Connection</Text>
                   </Pressable>
                 </>
               ) : (
-                <View className="p-base items-center">
-                  <Text className="font-inter text-caption text-text-muted text-center mb-sm">
+                <View className="items-center p-base">
+                  <Text className="font-inter mb-sm text-center text-caption text-text-muted">
                     No partner connected. Pair now to sync swipe wishlists!
                   </Text>
                   <Pressable
                     onPress={() => router.push('/(pairing)/pairing' as any)}
-                    className="px-base py-sm rounded-xl bg-primary flex-row items-center active:scale-95 transition-transform duration-150"
+                    className="flex-row items-center rounded-xl bg-primary px-base py-sm transition-transform duration-150 active:scale-95"
                   >
-                    <Text className="font-inter-semibold text-caption text-white">Connect Partner</Text>
+                    <Text className="font-inter-semibold text-caption text-white">
+                      Connect Partner
+                    </Text>
                   </Pressable>
                 </View>
               )}
@@ -251,15 +290,19 @@ export default function ProfileScreen() {
 
           {/* Group 2: Preferences */}
           <View className="mb-base">
-            <Text className="font-inter-bold text-overline text-text-subtle uppercase px-md mb-xs">Preferences</Text>
-            <View className="rounded-2xl border border-border bg-surface overflow-hidden shadow-sm">
+            <Text className="mb-xs px-md font-inter-bold text-overline uppercase text-text-subtle">
+              Preferences
+            </Text>
+            <View className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
               {/* Match system appearance */}
-              <View className="flex-row items-center justify-between p-base border-b border-border/50">
-                <View className="flex-row items-center gap-md flex-1">
+              <View className="flex-row items-center justify-between border-b border-border/50 p-base">
+                <View className="flex-1 flex-row items-center gap-md">
                   <Palette size={20} color={tokens.primary} />
                   <View className="flex-1">
                     <Text className="font-inter text-body text-text">Match system</Text>
-                    <Text className="font-inter text-caption text-text-subtle">Follow your device&apos;s light or dark setting</Text>
+                    <Text className="font-inter text-caption text-text-subtle">
+                      Follow your device&apos;s light or dark setting
+                    </Text>
                   </View>
                 </View>
                 <Switch
@@ -271,10 +314,12 @@ export default function ProfileScreen() {
               </View>
 
               {/* Dark mode override */}
-              <View className="flex-row items-center justify-between p-base border-b border-border/50">
-                <View className="flex-row items-center gap-md flex-1">
+              <View className="flex-row items-center justify-between border-b border-border/50 p-base">
+                <View className="flex-1 flex-row items-center gap-md">
                   <Moon size={20} color={tokens.primary} opacity={matchSystem ? 0.35 : 1} />
-                  <Text className={`font-inter text-body ${matchSystem ? 'text-text-subtle' : 'text-text'}`}>
+                  <Text
+                    className={`font-inter text-body ${matchSystem ? 'text-text-subtle' : 'text-text'}`}
+                  >
                     Dark mode
                   </Text>
                 </View>
@@ -288,14 +333,19 @@ export default function ProfileScreen() {
               </View>
 
               <Pressable
-                onPress={() => Alert.alert('About', 'v1.0.0\n\nBuilt with ❤️ for couples to explore, share, and cherish moments together.')}
-                className="flex-row items-center justify-between p-base active:bg-surface-alt transition-colors"
+                onPress={() =>
+                  Alert.alert(
+                    'About',
+                    'v1.0.0\n\nBuilt with ❤️ for couples to explore, share, and cherish moments together.',
+                  )
+                }
+                className="flex-row items-center justify-between p-base transition-colors active:bg-surface-alt"
               >
                 <View className="flex-row items-center gap-md">
                   <Info size={20} color={tokens.primary} />
                   <Text className="font-inter text-body text-text">About</Text>
                 </View>
-                <View className="flex-row items-center gap-xxs">
+                <View className="gap-xxs flex-row items-center">
                   <Text className="font-inter text-caption text-text-subtle">v1.0.0</Text>
                   <ChevronRight size={18} color={tokens.textSubtle} />
                 </View>
@@ -305,11 +355,17 @@ export default function ProfileScreen() {
 
           {/* Group 3: Account */}
           <View className="mb-base">
-            <Text className="font-inter-bold text-overline text-text-subtle uppercase px-md mb-xs">Account</Text>
-            <View className="rounded-2xl border border-border bg-surface overflow-hidden shadow-sm">
+            <Text className="mb-xs px-md font-inter-bold text-overline uppercase text-text-subtle">
+              Account
+            </Text>
+            <View className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
               <Pressable
-                onPress={() => signOut().catch(() => { /* cache already cleared; guard bounces to (auth) */ })}
-                className="flex-row items-center justify-between p-base border-b border-border/50 active:bg-surface-alt transition-colors"
+                onPress={() =>
+                  signOut().catch(() => {
+                    /* cache already cleared; guard bounces to (auth) */
+                  })
+                }
+                className="flex-row items-center justify-between border-b border-border/50 p-base transition-colors active:bg-surface-alt"
               >
                 <View className="flex-row items-center gap-md">
                   <LogOut size={20} color={tokens.primary} />
@@ -319,7 +375,7 @@ export default function ProfileScreen() {
               </Pressable>
               <Pressable
                 onPress={() => setDeleteModalVisible(true)}
-                className="flex-row items-center justify-between p-base active:bg-surface-alt transition-colors"
+                className="flex-row items-center justify-between p-base transition-colors active:bg-surface-alt"
               >
                 <View className="flex-row items-center gap-md">
                   <Trash2 size={20} color={tokens.pass} />
@@ -328,7 +384,7 @@ export default function ProfileScreen() {
                 <ChevronRight size={18} color={tokens.textSubtle} />
               </Pressable>
             </View>
-            <Text className="font-inter text-caption text-text-subtle px-md mt-xs">
+            <Text className="font-inter mt-xs px-md text-caption text-text-subtle">
               Deleting your account permanently removes your data. This cannot be undone.
             </Text>
           </View>
@@ -350,7 +406,9 @@ export default function ProfileScreen() {
               created. Your partner&apos;s account and the memories they made are never touched.
               This cannot be undone.
             </Text>
-            <Text className="mb-sm font-sans text-caption text-text-muted">Type DELETE to confirm:</Text>
+            <Text className="mb-sm font-sans text-caption text-text-muted">
+              Type DELETE to confirm:
+            </Text>
             <TextField
               label="Confirmation"
               value={deleteConfirm}

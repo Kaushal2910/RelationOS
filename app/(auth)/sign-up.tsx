@@ -19,7 +19,11 @@ export default function SignUpScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
 
-  const { control, handleSubmit, formState: { errors } } = useForm<SignUpValues>({
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<SignUpValues>({
     resolver: zodResolver(signUpSchema),
     defaultValues: { displayName: '', email: '', password: '' },
   });
@@ -31,7 +35,7 @@ export default function SignUpScreen() {
       const { needsEmailVerification } = await signUpWithEmail(
         values.email,
         values.password,
-        values.displayName
+        values.displayName,
       );
       // With "Confirm email" ON, no session yet → show the verify state.
       // Otherwise the root route guard will redirect to onboarding automatically.
@@ -52,7 +56,9 @@ export default function SignUpScreen() {
         <View className="mb-base h-16 w-16 items-center justify-center rounded-pill bg-primary-soft">
           <MailCheck size={30} color={tokens.primary} />
         </View>
-        <Text className="mb-xs text-center font-inter-bold text-h2 text-text">Check your email</Text>
+        <Text className="mb-xs text-center font-inter-bold text-h2 text-text">
+          Check your email
+        </Text>
         <Text className="mb-lg max-w-[320px] text-center font-sans text-body text-text-muted">
           We sent a verification link to {sentTo}. Tap it, then come back and sign in.
         </Text>
@@ -80,7 +86,12 @@ export default function SignUpScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
-        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, paddingTop: insets.top + 24 }}
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: 'center',
+          padding: 24,
+          paddingTop: insets.top + 24,
+        }}
         keyboardShouldPersistTaps="handled"
       >
         <Text className="mb-xs font-display text-h1 text-text">Create your account</Text>

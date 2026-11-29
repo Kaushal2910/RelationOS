@@ -3,7 +3,17 @@ import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, Modal } fr
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Calendar, Camera, User, Flame, ArrowRight, Star, Coffee, Sparkles, ClipboardList } from 'lucide-react-native';
+import {
+  Calendar,
+  Camera,
+  User,
+  Flame,
+  ArrowRight,
+  Star,
+  Coffee,
+  Sparkles,
+  ClipboardList,
+} from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../theme/useTheme';
 import { useSessionStore } from '../../stores/session';
@@ -11,7 +21,11 @@ import { useProfile, useCouple, usePartnerProfile } from '../../lib/queries/useP
 import { useDataScope } from '../../lib/dataScope';
 import { useNextCalendarItem, useUnloggedPastCalendarItem } from '../../lib/queries/useCalendar';
 import { useLatestMemory, useRecentMemories } from '../../lib/queries/useMemories';
-import { useActiveSnaps, useViewDailySnap, DailySnapWithUrl } from '../../lib/queries/useDailySnaps';
+import {
+  useActiveSnaps,
+  useViewDailySnap,
+  DailySnapWithUrl,
+} from '../../lib/queries/useDailySnaps';
 import { getSignedMemoryUrl } from '../../lib/storage';
 import { differenceInDays, parseISO, format } from 'date-fns';
 import { logger } from '../../lib/logger';
@@ -43,7 +57,10 @@ export default function DashboardScreen() {
   const { data: unloggedPastDate } = useUnloggedPastCalendarItem(scope);
 
   // Daily Snaps queries
-  const { data: activeSnaps, isLoading: isLoadingSnaps } = useActiveSnaps(coupleId ?? undefined, userId);
+  const { data: activeSnaps, isLoading: isLoadingSnaps } = useActiveSnaps(
+    coupleId ?? undefined,
+    userId,
+  );
   const { mutate: viewSnap } = useViewDailySnap(coupleId ?? undefined);
 
   // State for showing the full screen snap viewer
@@ -64,7 +81,7 @@ export default function DashboardScreen() {
       : null;
 
   const [signedCollage, setSignedCollage] = useState<{ source: unknown; urls: string[] } | null>(
-    null
+    null,
   );
   const collageUrls =
     signedCollage && signedCollage.source === recentMemories ? signedCollage.urls : [];
@@ -72,13 +89,13 @@ export default function DashboardScreen() {
   // Find partner's unread snap
   const partnerSnap = useMemo(() => {
     if (!activeSnaps || !userId) return null;
-    return activeSnaps.find(s => s.sender_id !== userId);
+    return activeSnaps.find((s) => s.sender_id !== userId);
   }, [activeSnaps, userId]);
 
   // Find own active snap
   const mySnap = useMemo(() => {
     if (!activeSnaps || !userId) return null;
-    return activeSnaps.find(s => s.sender_id === userId);
+    return activeSnaps.find((s) => s.sender_id === userId);
   }, [activeSnaps, userId]);
 
   // Fetch signed URL for private memory media
@@ -126,7 +143,7 @@ export default function DashboardScreen() {
     if (!couple?.last_streak_date) return 0;
     try {
       const days = differenceInDays(new Date(), parseISO(couple.last_streak_date));
-      return days <= 1 ? (couple.streak_count || 0) : 0;
+      return days <= 1 ? couple.streak_count || 0 : 0;
     } catch {
       return 0;
     }
@@ -136,7 +153,10 @@ export default function DashboardScreen() {
     if (!coupleId) {
       Alert.alert('Solo Mode', 'Pair with a partner to start tracking your relationship streak!');
     } else {
-      Alert.alert('Flame Streak 🔥', `You and your partner have shared snaps for ${streak} consecutive ${streak === 1 ? 'day' : 'days'}. Keep sharing daily snaps to maintain your streak!`);
+      Alert.alert(
+        'Flame Streak 🔥',
+        `You and your partner have shared snaps for ${streak} consecutive ${streak === 1 ? 'day' : 'days'}. Keep sharing daily snaps to maintain your streak!`,
+      );
     }
   };
 
@@ -157,7 +177,10 @@ export default function DashboardScreen() {
     }
 
     if (mySnap) {
-      Alert.alert('Snap Sent! 📸', 'You already shared your daily snap. Wait for your partner to view it or send their own!');
+      Alert.alert(
+        'Snap Sent! 📸',
+        'You already shared your daily snap. Wait for your partner to view it or send their own!',
+      );
       return;
     }
 
@@ -189,9 +212,12 @@ export default function DashboardScreen() {
 
   if (profileErr) {
     return (
-      <View className="flex-1 items-center justify-center p-base bg-bg" style={{ paddingTop: insets.top }}>
-        <Text className="font-inter-bold text-h2 text-error">Error loading dashboard</Text>
-        <Text className="font-inter text-body text-text-muted mt-sm text-center">
+      <View
+        className="flex-1 items-center justify-center bg-bg p-base"
+        style={{ paddingTop: insets.top }}
+      >
+        <Text className="text-error font-inter-bold text-h2">Error loading dashboard</Text>
+        <Text className="font-inter mt-sm text-center text-body text-text-muted">
           {profileErr instanceof Error ? profileErr.message : 'Please check your connection.'}
         </Text>
       </View>
@@ -202,13 +228,17 @@ export default function DashboardScreen() {
     <View className="flex-1 bg-bg">
       {/* Modal for viewing snap */}
       <Modal visible={!!viewingSnap} transparent animationType="fade">
-        <View className="flex-1 bg-black justify-center items-center p-base">
+        <View className="flex-1 items-center justify-center bg-black p-base">
           {viewingSnap?.signedUrl ? (
-            <View className="w-full aspect-[4/5] rounded-2xl overflow-hidden relative">
-              <Image source={{ uri: viewingSnap.signedUrl }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+            <View className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl">
+              <Image
+                source={{ uri: viewingSnap.signedUrl }}
+                style={{ width: '100%', height: '100%' }}
+                contentFit="cover"
+              />
               {viewingSnap.caption && (
-                <View className="absolute bottom-base left-base right-base bg-black/60 p-base rounded-xl">
-                  <Text className="text-white text-center font-inter italic">
+                <View className="absolute bottom-base left-base right-base rounded-xl bg-black/60 p-base">
+                  <Text className="font-inter text-center italic text-white">
                     &quot;{viewingSnap.caption}&quot;
                   </Text>
                 </View>
@@ -220,7 +250,7 @@ export default function DashboardScreen() {
 
           <Pressable
             onPress={() => setViewingSnap(null)}
-            className="mt-xl px-xl py-md rounded-full bg-white/20 border border-white/20 active:opacity-80"
+            className="mt-xl rounded-full border border-white/20 bg-white/20 px-xl py-md active:opacity-80"
           >
             <Text className="font-inter-semibold text-body text-white">Close Snap</Text>
           </Pressable>
@@ -232,349 +262,402 @@ export default function DashboardScreen() {
           gate — the dashboard no longer blocks render). */}
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 20, paddingBottom: insets.bottom + 100 }}
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingTop: insets.top + 20,
+          paddingBottom: insets.bottom + 100,
+        }}
         showsVerticalScrollIndicator={false}
       >
-          {/* User Greeting & Avatar Section (Top) */}
-          <View className="flex-row items-center justify-between mb-lg">
-            {isLoadingProfile ? (
-              <View className="gap-sm">
-                <Skeleton className="h-7 w-40 rounded-md" />
-                <Skeleton className="h-4 w-32 rounded-md" />
-              </View>
-            ) : (
+        {/* User Greeting & Avatar Section (Top) */}
+        <View className="mb-lg flex-row items-center justify-between">
+          {isLoadingProfile ? (
+            <View className="gap-sm">
+              <Skeleton className="h-7 w-40 rounded-md" />
+              <Skeleton className="h-4 w-32 rounded-md" />
+            </View>
+          ) : (
             <View className="space-y-1">
               <Text className="font-inter-bold text-h2 text-text">
                 Hi {profile?.display_name?.split(' ')[0] ?? 'Lovebird'},
               </Text>
-              <Text className="font-inter text-label text-text-subtle">Ready for your next date?</Text>
+              <Text className="font-inter text-label text-text-subtle">
+                Ready for your next date?
+              </Text>
             </View>
-            )}
+          )}
 
-            {/* Overlapping Avatars */}
-            <View className="flex-row items-center h-12 w-20 relative">
-              <View className="absolute right-0 h-12 w-12 rounded-full border-2 border-white overflow-hidden bg-surface-alt shadow-sm">
-                {partner?.avatar_url ? (
-                  <Image source={{ uri: partner.avatar_url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
-                ) : (
-                  <View className="w-full h-full items-center justify-center bg-primary-soft">
-                    <User size={18} color={tokens.primary} />
-                  </View>
-                )}
-              </View>
-              <View className="absolute left-0 h-12 w-12 rounded-full border-2 border-white overflow-hidden bg-surface-alt shadow-sm z-10">
-                {profile?.avatar_url ? (
-                  <Image source={{ uri: profile.avatar_url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
-                ) : (
-                  <View className="w-full h-full items-center justify-center bg-secondary-soft">
-                    <User size={18} color={tokens.secondary} />
-                  </View>
-                )}
-              </View>
+          {/* Overlapping Avatars */}
+          <View className="relative h-12 w-20 flex-row items-center">
+            <View className="absolute right-0 h-12 w-12 overflow-hidden rounded-full border-2 border-white bg-surface-alt shadow-sm">
+              {partner?.avatar_url ? (
+                <Image
+                  source={{ uri: partner.avatar_url }}
+                  style={{ width: '100%', height: '100%' }}
+                  contentFit="cover"
+                />
+              ) : (
+                <View className="h-full w-full items-center justify-center bg-primary-soft">
+                  <User size={18} color={tokens.primary} />
+                </View>
+              )}
+            </View>
+            <View className="absolute left-0 z-10 h-12 w-12 overflow-hidden rounded-full border-2 border-white bg-surface-alt shadow-sm">
+              {profile?.avatar_url ? (
+                <Image
+                  source={{ uri: profile.avatar_url }}
+                  style={{ width: '100%', height: '100%' }}
+                  contentFit="cover"
+                />
+              ) : (
+                <View className="h-full w-full items-center justify-center bg-secondary-soft">
+                  <User size={18} color={tokens.secondary} />
+                </View>
+              )}
             </View>
           </View>
+        </View>
 
-          {/* Uneven Collage of Memories */}
-          {collageUrls.length > 0 && (
-            <View className="mb-lg">
-              <Text className="font-inter-bold text-overline text-text-subtle uppercase px-md mb-sm">Recent Moments</Text>
-              <View className="flex-row gap-xs h-32">
-                {collageUrls.slice(0, 4).map((url, index) => {
-                  const rotations = ['1deg', '-2deg', '3deg', '-1deg'];
-                  const flexes = [2, 1.2, 1, 1.3];
-                  return (
-                    <View
-                      key={url}
-                      className="rounded-xl overflow-hidden bg-surface-alt border border-border shadow-sm"
-                      style={{
-                        flex: flexes[index % flexes.length],
-                        transform: [{ rotate: rotations[index % rotations.length] }],
-                      }}
-                    >
-                      <Image source={{ uri: url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
-                    </View>
-                  );
-                })}
+        {/* Uneven Collage of Memories */}
+        {collageUrls.length > 0 && (
+          <View className="mb-lg">
+            <Text className="mb-sm px-md font-inter-bold text-overline uppercase text-text-subtle">
+              Recent Moments
+            </Text>
+            <View className="h-32 flex-row gap-xs">
+              {collageUrls.slice(0, 4).map((url, index) => {
+                const rotations = ['1deg', '-2deg', '3deg', '-1deg'];
+                const flexes = [2, 1.2, 1, 1.3];
+                return (
+                  <View
+                    key={url}
+                    className="overflow-hidden rounded-xl border border-border bg-surface-alt shadow-sm"
+                    style={{
+                      flex: flexes[index % flexes.length],
+                      transform: [{ rotate: rotations[index % rotations.length] }],
+                    }}
+                  >
+                    <Image
+                      source={{ uri: url }}
+                      style={{ width: '100%', height: '100%' }}
+                      contentFit="cover"
+                    />
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        )}
+
+        {/* Past Date Memory Bridge Prompt */}
+        {unloggedPastDate && (
+          <Pressable
+            onPress={() => {
+              const dateStr = unloggedPastDate.starts_at.split('T')[0];
+              router.push({
+                pathname: '/(tabs)/memory/log' as any,
+                params: {
+                  date: dateStr,
+                  place_id: unloggedPastDate.place_id || '',
+                  title: unloggedPastDate.title,
+                },
+              });
+            }}
+            className="mb-lg flex-row items-center gap-base rounded-2xl border border-secondary/20 bg-secondary-soft p-base shadow-sm transition-transform duration-200 active:scale-[0.98]"
+          >
+            <View className="h-12 w-12 items-center justify-center rounded-full bg-white shadow-sm">
+              <ClipboardList size={22} color={tokens.secondary} />
+            </View>
+            <View className="flex-1">
+              <Text className="mb-xxs font-inter-bold text-overline uppercase text-secondary">
+                Log Your Date
+              </Text>
+              <Text className="font-inter-semibold text-body text-text" numberOfLines={1}>
+                How was your date at {unloggedPastDate.title}?
+              </Text>
+              <Text className="font-inter mt-xxs text-caption text-text-muted">
+                Tap to save it as a beautiful memory.
+              </Text>
+            </View>
+          </Pressable>
+        )}
+
+        {/* Upcoming Date Card */}
+        <View className="mb-lg">
+          <Text className="mb-xs px-md font-inter-bold text-overline uppercase text-text-subtle">
+            Upcoming Date
+          </Text>
+          {isLoadingNextDate ? (
+            <View className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+              <Skeleton className="aspect-[16/9] w-full" />
+              <View className="gap-sm p-base">
+                <Skeleton className="h-4 w-24 rounded-md" />
+                <Skeleton className="h-5 w-2/3 rounded-md" />
               </View>
             </View>
-          )}
-
-          {/* Past Date Memory Bridge Prompt */}
-          {unloggedPastDate && (
+          ) : nextDate ? (
             <Pressable
-              onPress={() => {
-                const dateStr = unloggedPastDate.starts_at.split('T')[0];
-                router.push({
-                  pathname: '/(tabs)/memory/log' as any,
-                  params: {
-                    date: dateStr,
-                    place_id: unloggedPastDate.place_id || '',
-                    title: unloggedPastDate.title,
-                  },
-                });
-              }}
-              className="mb-lg bg-secondary-soft rounded-2xl p-base border border-secondary/20 flex-row items-center gap-base shadow-sm active:scale-[0.98] transition-transform duration-200"
+              onPress={() =>
+                nextDate.place_id && router.push(`/(tabs)/place-detail/${nextDate.place_id}` as any)
+              }
+              className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm transition-transform duration-200 active:scale-[0.98]"
             >
-              <View className="h-12 w-12 bg-white rounded-full items-center justify-center shadow-sm">
-                <ClipboardList size={22} color={tokens.secondary} />
-              </View>
-              <View className="flex-1">
-                <Text className="font-inter-bold text-overline text-secondary uppercase mb-xxs">Log Your Date</Text>
-                <Text className="font-inter-semibold text-body text-text" numberOfLines={1}>
-                  How was your date at {unloggedPastDate.title}?
-                </Text>
-                <Text className="font-inter text-caption text-text-muted mt-xxs">
-                  Tap to save it as a beautiful memory.
-                </Text>
-              </View>
-            </Pressable>
-          )}
+              <View className="relative aspect-[16/9] w-full bg-surface-alt">
+                {nextDate.place?.cover_url ? (
+                  <Image
+                    source={{ uri: nextDate.place.cover_url }}
+                    style={{ width: '100%', height: '100%' }}
+                    contentFit="cover"
+                  />
+                ) : (
+                  <View className="relative h-full w-full items-center justify-center overflow-hidden bg-surface-alt">
+                    {/* Stylized high-fidelity hybrid vector map background lines */}
+                    <View className="absolute inset-0 flex-row justify-around opacity-25">
+                      <View className="h-full w-px bg-text-subtle/50" />
+                      <View className="h-full w-px bg-text-subtle/50" />
+                      <View className="h-full w-px bg-text-subtle/50" />
+                      <View className="h-full w-px bg-text-subtle/50" />
+                    </View>
+                    <View className="flex-column absolute inset-0 justify-around opacity-25">
+                      <View className="h-px w-full bg-text-subtle/50" />
+                      <View className="h-px w-full bg-text-subtle/50" />
+                      <View className="h-px w-full bg-text-subtle/50" />
+                    </View>
+                    <View className="absolute left-[-20px] top-1/4 h-4 w-[200%] rotate-[22deg] rounded-full bg-border/60" />
+                    <View className="absolute left-[-20px] top-2/3 h-3 w-[200%] -rotate-[15deg] rounded-full bg-border/40" />
+                    <View className="absolute left-[20%] top-0 h-5 w-[200%] rotate-[60deg] rounded-full bg-primary-soft/30" />
 
-          {/* Upcoming Date Card */}
-          <View className="mb-lg">
-            <Text className="font-inter-bold text-overline text-text-subtle uppercase px-md mb-xs">Upcoming Date</Text>
-            {isLoadingNextDate ? (
-              <View className="bg-surface rounded-2xl overflow-hidden border border-border shadow-sm">
-                <Skeleton className="aspect-[16/9] w-full" />
-                <View className="p-base gap-sm">
-                  <Skeleton className="h-4 w-24 rounded-md" />
-                  <Skeleton className="h-5 w-2/3 rounded-md" />
-                </View>
-              </View>
-            ) : nextDate ? (
-              <Pressable
-                onPress={() => nextDate.place_id && router.push(`/(tabs)/place-detail/${nextDate.place_id}` as any)}
-                className="bg-surface rounded-2xl overflow-hidden border border-border shadow-sm active:scale-[0.98] transition-transform duration-200"
-              >
-                <View className="aspect-[16/9] w-full bg-surface-alt relative">
-                  {nextDate.place?.cover_url ? (
-                    <Image source={{ uri: nextDate.place.cover_url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
-                  ) : (
-                    <View className="w-full h-full bg-surface-alt justify-center items-center relative overflow-hidden">
-                      {/* Stylized high-fidelity hybrid vector map background lines */}
-                      <View className="absolute inset-0 flex-row justify-around opacity-25">
-                        <View className="w-px h-full bg-text-subtle/50" />
-                        <View className="w-px h-full bg-text-subtle/50" />
-                        <View className="w-px h-full bg-text-subtle/50" />
-                        <View className="w-px h-full bg-text-subtle/50" />
-                      </View>
-                      <View className="absolute inset-0 flex-column justify-around opacity-25">
-                        <View className="h-px w-full bg-text-subtle/50" />
-                        <View className="h-px w-full bg-text-subtle/50" />
-                        <View className="h-px w-full bg-text-subtle/50" />
-                      </View>
-                      <View className="absolute h-4 w-[200%] bg-border/60 rotate-[22deg] top-1/4 left-[-20px] rounded-full" />
-                      <View className="absolute h-3 w-[200%] bg-border/40 -rotate-[15deg] top-2/3 left-[-20px] rounded-full" />
-                      <View className="absolute h-5 w-[200%] bg-primary-soft/30 rotate-[60deg] top-0 left-[20%] rounded-full" />
-
-                      {/* Cozy custom marker pin */}
-                      <View className="items-center justify-center">
-                        <View className="h-14 w-14 bg-primary/10 rounded-full items-center justify-center animate-pulse">
-                          <View className="h-9 w-9 bg-primary/20 rounded-full items-center justify-center">
-                            <View className="h-5 w-5 bg-primary rounded-full border-2 border-white items-center justify-center shadow-md">
-                              <View className="h-1.5 w-1.5 bg-white rounded-full" />
-                            </View>
+                    {/* Cozy custom marker pin */}
+                    <View className="items-center justify-center">
+                      <View className="h-14 w-14 animate-pulse items-center justify-center rounded-full bg-primary/10">
+                        <View className="h-9 w-9 items-center justify-center rounded-full bg-primary/20">
+                          <View className="h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-primary shadow-md">
+                            <View className="h-1.5 w-1.5 rounded-full bg-white" />
                           </View>
                         </View>
                       </View>
-                      <Text className="absolute bottom-2 right-2 font-inter text-[8px] tracking-wide text-text-muted bg-white/90 px-xs py-xxs rounded border border-border">
-                        Hybrid Map
-                      </Text>
                     </View>
-                  )}
-                  {nextDate.place?.rating ? (
-                    <View className="absolute top-base right-base bg-white/95 dark:bg-black/90 px-sm py-xxs rounded-full flex-row items-center gap-xxs shadow-sm">
-                      <Star size={12} color="#f59e0b" fill="#f59e0b" />
-                      <Text className="font-inter-semibold text-caption text-text">{nextDate.place.rating}</Text>
-                    </View>
-                  ) : null}
-                </View>
-                <View className="p-base flex-row justify-between items-start">
-                  <View className="flex-1 mr-base">
-                    <Text className="font-inter-bold text-overline text-primary uppercase mb-xxs">Date Spot</Text>
-                    <Text className="font-inter-bold text-h3 text-text mb-sm" numberOfLines={1}>
-                      {nextDate.title}
+                    <Text className="font-inter py-xxs absolute bottom-2 right-2 rounded border border-border bg-white/90 px-xs text-[8px] tracking-wide text-text-muted">
+                      Hybrid Map
                     </Text>
-                    <View className="flex-row items-center gap-xs text-text-muted">
-                      <Calendar size={16} color={tokens.textMuted} />
-                      <Text className="font-inter text-label text-text-muted">
-                        {format(parseISO(nextDate.starts_at), 'eeee, MMM d · h:mm a')}
-                      </Text>
-                    </View>
                   </View>
-                  <View className="bg-primary-soft text-primary p-md rounded-2xl items-center justify-center">
-                    <Coffee size={20} color={tokens.primary} />
+                )}
+                {nextDate.place?.rating ? (
+                  <View className="py-xxs gap-xxs absolute right-base top-base flex-row items-center rounded-full bg-white/95 px-sm shadow-sm dark:bg-black/90">
+                    <Star size={12} color="#f59e0b" fill="#f59e0b" />
+                    <Text className="font-inter-semibold text-caption text-text">
+                      {nextDate.place.rating}
+                    </Text>
                   </View>
-                </View>
-              </Pressable>
-            ) : (
-              <View className="bg-surface rounded-2xl border-2 border-dashed border-border p-lg items-center justify-center shadow-sm py-xl">
-                <Calendar size={32} color={tokens.textSubtle} className="mb-sm opacity-60" />
-                <Text className="font-inter-bold text-body-strong text-text text-center mb-xxs">
-                  Your Calendar is Open
-                </Text>
-                <Text className="font-inter text-caption text-text-muted text-center mb-base max-w-[240px]">
-                  No upcoming dates planned yet. Ready to build a new romantic memory?
-                </Text>
-                <Pressable
-                  onPress={() => router.push('/(tabs)/discover' as any)}
-                  className="px-lg py-sm items-center justify-center rounded-xl bg-primary active:scale-95 transition-transform duration-150 shadow-sm shadow-primary/10"
-                >
-                  <Text className="font-inter-semibold text-caption text-white">Find a Spot</Text>
-                </Pressable>
+                ) : null}
               </View>
-            )}
-          </View>
-
-          {/* Latest Memory Card */}
-          <View className="mb-lg">
-            <Text className="font-inter-bold text-overline text-text-subtle uppercase px-md mb-xs">Latest Memory</Text>
-            {isLoadingLatestMemory ? (
-              <View className="bg-surface rounded-2xl p-base border border-border flex-row gap-base shadow-sm">
-                <Skeleton className="h-24 w-24 rounded-xl" />
-                <View className="flex-1 gap-sm justify-center">
-                  <Skeleton className="h-3 w-20 rounded-pill" />
-                  <Skeleton className="h-4 w-3/4 rounded-md" />
-                  <Skeleton className="h-3 w-1/2 rounded-md" />
-                </View>
-              </View>
-            ) : latestMemory ? (
-              <Pressable
-                onPress={() => router.push(`/(tabs)/memory/${latestMemory.id}` as any)}
-                className="bg-surface rounded-2xl p-base border border-border flex-row gap-base shadow-sm active:scale-[0.98] transition-transform duration-200"
-              >
-                <View className="h-24 w-24 rounded-xl overflow-hidden bg-surface-alt items-center justify-center flex-shrink-0">
-                  {memoryUrl ? (
-                    <Image source={{ uri: memoryUrl }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
-                  ) : (
-                    <Camera size={28} color={tokens.textMuted} />
-                  )}
-                </View>
-                <View className="flex-1 justify-center py-xxs">
-                  <Text className="font-inter-bold text-overline text-secondary uppercase mb-xxs">Latest Memory</Text>
-                  <Text className="font-inter-bold text-body-strong text-text" numberOfLines={1}>
-                    {latestMemory.title ?? 'A beautiful memory'}
+              <View className="flex-row items-start justify-between p-base">
+                <View className="mr-base flex-1">
+                  <Text className="mb-xxs font-inter-bold text-overline uppercase text-primary">
+                    Date Spot
                   </Text>
-                  {latestMemory.note ? (
-                    <Text className="font-inter text-label text-text-subtle mt-xs italic" numberOfLines={2}>
-                      &quot;{latestMemory.note}&quot;
+                  <Text className="mb-sm font-inter-bold text-h3 text-text" numberOfLines={1}>
+                    {nextDate.title}
+                  </Text>
+                  <View className="flex-row items-center gap-xs text-text-muted">
+                    <Calendar size={16} color={tokens.textMuted} />
+                    <Text className="font-inter text-label text-text-muted">
+                      {format(parseISO(nextDate.starts_at), 'eeee, MMM d · h:mm a')}
                     </Text>
-                  ) : (
-                    <Text className="font-inter text-caption text-text-subtle mt-xs">
-                      {format(parseISO(latestMemory.memory_date), 'MMMM d, yyyy')}
-                    </Text>
-                  )}
+                  </View>
+                </View>
+                <View className="items-center justify-center rounded-2xl bg-primary-soft p-md text-primary">
+                  <Coffee size={20} color={tokens.primary} />
+                </View>
+              </View>
+            </Pressable>
+          ) : (
+            <View className="items-center justify-center rounded-2xl border-2 border-dashed border-border bg-surface p-lg py-xl shadow-sm">
+              <Calendar size={32} color={tokens.textSubtle} className="mb-sm opacity-60" />
+              <Text className="mb-xxs text-center font-inter-bold text-body-strong text-text">
+                Your Calendar is Open
+              </Text>
+              <Text className="font-inter mb-base max-w-[240px] text-center text-caption text-text-muted">
+                No upcoming dates planned yet. Ready to build a new romantic memory?
+              </Text>
+              <Pressable
+                onPress={() => router.push('/(tabs)/discover' as any)}
+                className="items-center justify-center rounded-xl bg-primary px-lg py-sm shadow-sm shadow-primary/10 transition-transform duration-150 active:scale-95"
+              >
+                <Text className="font-inter-semibold text-caption text-white">Find a Spot</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
+
+        {/* Latest Memory Card */}
+        <View className="mb-lg">
+          <Text className="mb-xs px-md font-inter-bold text-overline uppercase text-text-subtle">
+            Latest Memory
+          </Text>
+          {isLoadingLatestMemory ? (
+            <View className="flex-row gap-base rounded-2xl border border-border bg-surface p-base shadow-sm">
+              <Skeleton className="h-24 w-24 rounded-xl" />
+              <View className="flex-1 justify-center gap-sm">
+                <Skeleton className="h-3 w-20 rounded-pill" />
+                <Skeleton className="h-4 w-3/4 rounded-md" />
+                <Skeleton className="h-3 w-1/2 rounded-md" />
+              </View>
+            </View>
+          ) : latestMemory ? (
+            <Pressable
+              onPress={() => router.push(`/(tabs)/memory/${latestMemory.id}` as any)}
+              className="flex-row gap-base rounded-2xl border border-border bg-surface p-base shadow-sm transition-transform duration-200 active:scale-[0.98]"
+            >
+              <View className="h-24 w-24 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-alt">
+                {memoryUrl ? (
+                  <Image
+                    source={{ uri: memoryUrl }}
+                    style={{ width: '100%', height: '100%' }}
+                    contentFit="cover"
+                  />
+                ) : (
+                  <Camera size={28} color={tokens.textMuted} />
+                )}
+              </View>
+              <View className="py-xxs flex-1 justify-center">
+                <Text className="mb-xxs font-inter-bold text-overline uppercase text-secondary">
+                  Latest Memory
+                </Text>
+                <Text className="font-inter-bold text-body-strong text-text" numberOfLines={1}>
+                  {latestMemory.title ?? 'A beautiful memory'}
+                </Text>
+                {latestMemory.note ? (
+                  <Text
+                    className="font-inter mt-xs text-label italic text-text-subtle"
+                    numberOfLines={2}
+                  >
+                    &quot;{latestMemory.note}&quot;
+                  </Text>
+                ) : (
+                  <Text className="font-inter mt-xs text-caption text-text-subtle">
+                    {format(parseISO(latestMemory.memory_date), 'MMMM d, yyyy')}
+                  </Text>
+                )}
+              </View>
+            </Pressable>
+          ) : (
+            <View className="items-center justify-center rounded-2xl border border-border bg-surface p-lg shadow-sm">
+              <Text className="font-inter mb-base text-center text-body text-text-muted">
+                No memories logged yet. Record your first date spot memory!
+              </Text>
+              <Pressable
+                onPress={() => router.push('/(tabs)/memory/log' as any)}
+                className="items-center justify-center rounded-xl border border-border bg-surface-alt px-lg py-sm transition-transform duration-150 active:scale-95"
+              >
+                <Text className="font-inter-semibold text-caption text-text">Log a Memory</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
+
+        {/* Stats & CTA Bento Section */}
+        <View className="mb-lg flex-row gap-base">
+          {isLoadingCouple || isLoadingSnaps ? (
+            <>
+              <View className="aspect-square flex-1 justify-between rounded-2xl border border-border bg-surface-alt p-base">
+                <Skeleton className="h-10 w-10 rounded-full" />
+                <View className="gap-sm">
+                  <Skeleton className="h-8 w-14 rounded-md" />
+                  <Skeleton className="h-3 w-20 rounded-pill" />
+                </View>
+              </View>
+              <View className="aspect-square flex-1 justify-between rounded-2xl border border-border bg-surface-alt p-base">
+                <Skeleton className="h-10 w-10 rounded-full" />
+                <View className="gap-sm">
+                  <Skeleton className="h-4 w-24 rounded-md" />
+                  <Skeleton className="h-3 w-16 rounded-pill" />
+                </View>
+              </View>
+            </>
+          ) : (
+            <>
+              {/* Streak Card */}
+              <Pressable
+                onPress={handleStreakPress}
+                className="aspect-square flex-1 justify-between rounded-2xl border border-border bg-surface-alt p-base shadow-sm transition-transform duration-200 active:scale-[0.98]"
+              >
+                <View className="h-10 w-10 items-center justify-center rounded-full bg-white shadow-sm">
+                  <Flame size={20} color="#f97316" fill="#f97316" />
+                </View>
+                <View>
+                  <Text className="mb-xxs font-inter-bold text-display leading-none text-primary">
+                    {coupleId ? streak : 0}
+                  </Text>
+                  <Text className="font-inter-semibold text-caption text-text-muted">
+                    Day Streak
+                  </Text>
+                  <Text className="font-inter mt-xxs text-[10px] text-text-subtle">
+                    Keep the spark glowing! 🔥
+                  </Text>
                 </View>
               </Pressable>
-            ) : (
-              <View className="bg-surface rounded-2xl border border-border p-lg items-center justify-center shadow-sm">
-                <Text className="font-inter text-body text-text-muted text-center mb-base">
-                  No memories logged yet. Record your first date spot memory!
-                </Text>
-                <Pressable
-                  onPress={() => router.push('/(tabs)/memory/log' as any)}
-                  className="px-lg py-sm items-center justify-center rounded-xl bg-surface-alt border border-border active:scale-95 transition-transform duration-150"
-                >
-                  <Text className="font-inter-semibold text-caption text-text">Log a Memory</Text>
-                </Pressable>
-              </View>
-            )}
-          </View>
 
-          {/* Stats & CTA Bento Section */}
-          <View className="flex-row gap-base mb-lg">
-            {isLoadingCouple || isLoadingSnaps ? (
-              <>
-                <View className="flex-1 bg-surface-alt border border-border rounded-2xl p-base aspect-square justify-between">
-                  <Skeleton className="h-10 w-10 rounded-full" />
-                  <View className="gap-sm">
-                    <Skeleton className="h-8 w-14 rounded-md" />
-                    <Skeleton className="h-3 w-20 rounded-pill" />
-                  </View>
-                </View>
-                <View className="flex-1 bg-surface-alt border border-border rounded-2xl p-base aspect-square justify-between">
-                  <Skeleton className="h-10 w-10 rounded-full" />
-                  <View className="gap-sm">
-                    <Skeleton className="h-4 w-24 rounded-md" />
-                    <Skeleton className="h-3 w-16 rounded-pill" />
-                  </View>
-                </View>
-              </>
-            ) : (
-              <>
-            {/* Streak Card */}
-            <Pressable
-              onPress={handleStreakPress}
-              className="flex-1 bg-surface-alt border border-border rounded-2xl p-base aspect-square justify-between shadow-sm active:scale-[0.98] transition-transform duration-200"
-            >
-              <View className="h-10 w-10 rounded-full bg-white items-center justify-center shadow-sm">
-                <Flame size={20} color="#f97316" fill="#f97316" />
-              </View>
-              <View>
-                <Text className="font-inter-bold text-display text-primary leading-none mb-xxs">
-                  {coupleId ? streak : 0}
-                </Text>
-                <Text className="font-inter-semibold text-caption text-text-muted">Day Streak</Text>
-                <Text className="font-inter text-[10px] text-text-subtle mt-xxs">Keep the spark glowing! 🔥</Text>
-              </View>
-            </Pressable>
-
-            {/* Quick Action Card */}
-            <Pressable
-              onPress={handleCheckinPress}
-              className={[
-                'flex-1 border rounded-2xl p-base aspect-square justify-between shadow-sm active:scale-[0.98] transition-transform duration-200',
-                partnerSnap
-                  ? 'bg-primary-soft border-primary animate-pulse'
-                  : mySnap
-                  ? 'bg-surface-alt border-border opacity-80'
-                  : 'bg-surface border-border',
-              ].join(' ')}
-            >
-              <View className={[
-                'h-10 w-10 rounded-full items-center justify-center shadow-sm',
-                partnerSnap ? 'bg-primary' : 'bg-secondary-soft',
-              ].join(' ')}>
-                <Sparkles size={20} color={partnerSnap ? '#ffffff' : tokens.secondary} />
-              </View>
-              <View>
-                <Text className="font-inter-bold text-body-strong text-text mb-xxs">
-                  {partnerSnap ? 'Unread Snap! 📸' : mySnap ? 'Snap Shared' : 'Daily Snap'}
-                </Text>
-                <Text className="font-inter text-caption text-text-subtle mb-xs">
-                  {partnerSnap
-                    ? 'Tap to reveal moment'
+              {/* Quick Action Card */}
+              <Pressable
+                onPress={handleCheckinPress}
+                className={[
+                  'aspect-square flex-1 justify-between rounded-2xl border p-base shadow-sm transition-transform duration-200 active:scale-[0.98]',
+                  partnerSnap
+                    ? 'animate-pulse border-primary bg-primary-soft'
                     : mySnap
-                    ? 'Sent to partner'
-                    : 'Share a quick moment'}
-                </Text>
-                <View className="h-1.5 w-full bg-secondary-soft/80 rounded-full overflow-hidden border border-border/40">
-                  <View
-                    className={[
-                      'h-full rounded-full',
-                      partnerSnap || mySnap ? 'w-full bg-primary' : 'w-0',
-                    ].join(' ')}
-                  />
+                      ? 'border-border bg-surface-alt opacity-80'
+                      : 'border-border bg-surface',
+                ].join(' ')}
+              >
+                <View
+                  className={[
+                    'h-10 w-10 items-center justify-center rounded-full shadow-sm',
+                    partnerSnap ? 'bg-primary' : 'bg-secondary-soft',
+                  ].join(' ')}
+                >
+                  <Sparkles size={20} color={partnerSnap ? '#ffffff' : tokens.secondary} />
                 </View>
-              </View>
-            </Pressable>
-              </>
-            )}
-          </View>
+                <View>
+                  <Text className="mb-xxs font-inter-bold text-body-strong text-text">
+                    {partnerSnap ? 'Unread Snap! 📸' : mySnap ? 'Snap Shared' : 'Daily Snap'}
+                  </Text>
+                  <Text className="font-inter mb-xs text-caption text-text-subtle">
+                    {partnerSnap
+                      ? 'Tap to reveal moment'
+                      : mySnap
+                        ? 'Sent to partner'
+                        : 'Share a quick moment'}
+                  </Text>
+                  <View className="h-1.5 w-full overflow-hidden rounded-full border border-border/40 bg-secondary-soft/80">
+                    <View
+                      className={[
+                        'h-full rounded-full',
+                        partnerSnap || mySnap ? 'w-full bg-primary' : 'w-0',
+                      ].join(' ')}
+                    />
+                  </View>
+                </View>
+              </Pressable>
+            </>
+          )}
+        </View>
 
-          {/* Start Swiping CTA */}
-          <Pressable
-            onPress={() => router.push('/(tabs)/discover' as any)}
-            className="w-full bg-primary rounded-2xl p-lg flex-row items-center justify-between active:scale-[0.98] transition-transform duration-200 shadow-md shadow-primary/10"
-          >
-            <View className="flex-1 mr-base">
-              <Text className="font-inter-bold text-h2 text-white leading-tight">Start swiping</Text>
-              <Text className="font-inter text-label text-white/80 mt-xxs">Discover new date spots together</Text>
-            </View>
-            <View className="bg-white/20 h-12 w-12 rounded-full items-center justify-center">
-              <ArrowRight size={22} color="#ffffff" />
-            </View>
-          </Pressable>
+        {/* Start Swiping CTA */}
+        <Pressable
+          onPress={() => router.push('/(tabs)/discover' as any)}
+          className="w-full flex-row items-center justify-between rounded-2xl bg-primary p-lg shadow-md shadow-primary/10 transition-transform duration-200 active:scale-[0.98]"
+        >
+          <View className="mr-base flex-1">
+            <Text className="font-inter-bold text-h2 leading-tight text-white">Start swiping</Text>
+            <Text className="font-inter mt-xxs text-label text-white/80">
+              Discover new date spots together
+            </Text>
+          </View>
+          <View className="h-12 w-12 items-center justify-center rounded-full bg-white/20">
+            <ArrowRight size={22} color="#ffffff" />
+          </View>
+        </Pressable>
       </ScrollView>
     </View>
   );

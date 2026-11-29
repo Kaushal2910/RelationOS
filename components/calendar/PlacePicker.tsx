@@ -32,7 +32,7 @@ export function PlacePicker({ value, onChange, wishlist }: PlacePickerProps) {
     const query = searchQuery.toLowerCase();
     return (allPlaces ?? []).filter(
       (place) =>
-        place.name.toLowerCase().includes(query) || place.city.toLowerCase().includes(query)
+        place.name.toLowerCase().includes(query) || place.city.toLowerCase().includes(query),
     );
   }, [searchQuery, wishlist, allPlaces]);
 
@@ -52,15 +52,15 @@ export function PlacePicker({ value, onChange, wishlist }: PlacePickerProps) {
         <Pressable
           onPress={() => onChange(null)}
           className={[
-            'px-sm py-xs rounded border',
+            'rounded border px-sm py-xs',
             value === null ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
           ].join(' ')}
         >
           <Text
             className={
               value === null
-                ? 'text-primary font-inter-semibold text-caption'
-                : 'text-text-muted font-inter text-caption'
+                ? 'font-inter-semibold text-caption text-primary'
+                : 'font-inter text-caption text-text-muted'
             }
           >
             None
@@ -73,15 +73,15 @@ export function PlacePicker({ value, onChange, wishlist }: PlacePickerProps) {
               key={place.id}
               onPress={() => onChange(place.id)}
               className={[
-                'px-sm py-xs rounded border',
+                'rounded border px-sm py-xs',
                 active ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
               ].join(' ')}
             >
               <Text
                 className={
                   active
-                    ? 'text-primary font-inter-semibold text-caption'
-                    : 'text-text-muted font-inter text-caption'
+                    ? 'font-inter-semibold text-caption text-primary'
+                    : 'font-inter text-caption text-text-muted'
                 }
               >
                 {place.name}

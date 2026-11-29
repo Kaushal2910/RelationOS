@@ -48,10 +48,7 @@ export function useRemoveWishlistPlace(userId: string | undefined) {
 
   return useMutation({
     mutationFn: async (placeId: string) => {
-      const { error } = await supabase
-        .from('wishlist')
-        .delete()
-        .eq('place_id', placeId);
+      const { error } = await supabase.from('wishlist').delete().eq('place_id', placeId);
       if (error) throw error;
     },
     onMutate: async (placeId: string) => {
@@ -60,7 +57,7 @@ export function useRemoveWishlistPlace(userId: string | undefined) {
       if (previous) {
         queryClient.setQueryData<WishlistItem[]>(
           key,
-          previous.filter((i) => i.place_id !== placeId)
+          previous.filter((i) => i.place_id !== placeId),
         );
       }
       return { previous };

@@ -54,7 +54,7 @@ export default function DiscoverScreen() {
                 setPendingMatch({ place: place as Place, coupleId: coupleId as string });
               }
             });
-        }
+        },
       )
       .subscribe();
 
@@ -69,7 +69,9 @@ export default function DiscoverScreen() {
       <View className="flex-row items-center justify-between px-base pb-sm pt-sm">
         <View>
           <Text className="font-inter-bold text-h1 text-text">Discover</Text>
-          <Text className="font-inter text-caption text-text-muted">Swipe to find your next date spot</Text>
+          <Text className="font-inter text-caption text-text-muted">
+            Swipe to find your next date spot
+          </Text>
         </View>
       </View>
 

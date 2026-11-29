@@ -21,7 +21,7 @@ function getImageSize(uri: string): Promise<{ width: number; height: number }> {
 
 export async function resizeIfNeeded(
   uri: string,
-  opts: { maxDim?: number; quality?: number } = {}
+  opts: { maxDim?: number; quality?: number } = {},
 ): Promise<string> {
   const maxDim = opts.maxDim ?? DEFAULT_MAX_DIM;
   try {
@@ -30,11 +30,10 @@ export async function resizeIfNeeded(
 
     // Preserve aspect ratio; scale down the longer edge only.
     const resize = width >= height ? { width: maxDim } : { height: maxDim };
-    const result = await ImageManipulator.manipulateAsync(
-      uri,
-      [{ resize }],
-      { compress: opts.quality ?? 0.8, format: ImageManipulator.SaveFormat.JPEG }
-    );
+    const result = await ImageManipulator.manipulateAsync(uri, [{ resize }], {
+      compress: opts.quality ?? 0.8,
+      format: ImageManipulator.SaveFormat.JPEG,
+    });
     return result.uri;
   } catch {
     return uri; // resizing is a bonus, never a blocker

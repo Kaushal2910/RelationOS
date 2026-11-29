@@ -9,7 +9,7 @@ import type { SwipeDecision } from './database.types';
 export async function recordSwipe(
   userId: string,
   placeId: string,
-  decision: SwipeDecision
+  decision: SwipeDecision,
 ): Promise<string> {
   const { error } = await supabase
     .from('swipes')

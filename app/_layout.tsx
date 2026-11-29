@@ -88,7 +88,7 @@ function AuthGate({ children }: { children: ReactNode }) {
             queryClient.invalidateQueries({ queryKey: ['profile', userId] });
             queryClient.invalidateQueries({ queryKey: ['couple'] });
           }
-        }
+        },
       )
       .subscribe();
 

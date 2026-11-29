@@ -49,7 +49,7 @@ export function GestureHint({ travel, onFinished }: { travel: number; onFinished
       withTiming(travel, { duration: SWIPE_MS, easing: Easing.out(Easing.quad) }),
       withDelay(HOLD_MS, withTiming(travel, { duration: 1 })),
       withTiming(-travel, { duration: SWIPE_MS, easing: Easing.inOut(Easing.quad) }),
-      withDelay(HOLD_MS, withTiming(-travel, { duration: 1 }))
+      withDelay(HOLD_MS, withTiming(-travel, { duration: 1 })),
     );
 
     fingerX.value = withRepeat(cycle, LOOPS, false);
@@ -58,7 +58,7 @@ export function GestureHint({ travel, onFinished }: { travel: number; onFinished
       LOOPS * (SWIPE_MS * 2 + HOLD_MS * 2),
       withTiming(0, { duration: FADE_MS }, (finished) => {
         if (finished) runOnJS(onFinished)();
-      })
+      }),
     );
 
     return () => {
@@ -104,7 +104,9 @@ export function GestureHint({ travel, onFinished }: { travel: number; onFinished
 
       {/* Dragging finger */}
       <Animated.View style={[styles.fingerWrap, fingerStyle]}>
-        <View style={[styles.finger, { backgroundColor: tokens.surface, borderColor: tokens.border }]}>
+        <View
+          style={[styles.finger, { backgroundColor: tokens.surface, borderColor: tokens.border }]}
+        >
           <Text style={styles.fingerEmoji}>👆</Text>
         </View>
       </Animated.View>
