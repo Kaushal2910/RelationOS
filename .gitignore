@@ -33,6 +33,10 @@ yarn-error.*
 # local env files
 .env*.local
 
+# Supabase CLI local state (remote-link metadata, container versions, git branch)
+supabase/.temp/
+supabase/.branches/
+
 # typescript
 *.tsbuildinfo
 
