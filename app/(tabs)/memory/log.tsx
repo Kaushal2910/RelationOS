@@ -126,7 +126,9 @@ export default function LogMemoryScreen() {
   const uploadNewImages = async (memoryRowId: string, startPos: number, ownerId: string) => {
     for (let i = 0; i < images.length; i++) {
       const uri = images[i];
-      const name = uri.split('/').pop() || `photo_${Date.now()}_${i}.jpg`;
+      // No Date.now() here: the loop index makes the fallback name unique, and
+      // an impure call would make this render-phase code non-idempotent.
+      const name = uri.split('/').pop() || `photo_${startPos + i}.jpg`;
       const path = await uploadMemoryPhoto(ownerId, memoryRowId, {
         uri,
         name,

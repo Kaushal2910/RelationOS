@@ -65,7 +65,6 @@ describe('theme token contrast (light + dark)', () => {
         } else {
           ratio = contrast(tokens[check.fg], tokens[check.bg]);
         }
-        // eslint-disable-next-line no-console
         console.log(`  [${name}] ${check.label}: ${ratio.toFixed(2)}:1${note} — target ${check.target}:1`);
         expect(ratio).toBeGreaterThanOrEqual(check.target);
       }

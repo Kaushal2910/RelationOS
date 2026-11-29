@@ -2,12 +2,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { logger } from '../logger';
 import type { DailySnapRow } from '../database.types';
-import { getSignedMemoryUrl, MAX_UPLOAD_BYTES } from '../storage';
+import { MAX_UPLOAD_BYTES } from '../storage';
 
 export const dailySnapKeys = {
   byCouple: (coupleId: string | undefined) => ['daily_snaps', coupleId] as const,
-  unread: (coupleId: string | undefined, userId: string | undefined) =>
-    ['daily_snaps', coupleId, 'unread', userId] as const,
 };
 
 export interface DailySnapWithUrl extends DailySnapRow {

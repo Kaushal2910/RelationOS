@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, MapPin, Star, Share2, CheckCircle, BookOpen, Navigation } from 'lucide-react-native';
 import * as Location from 'expo-location';
 import { useTheme } from '../../../theme/useTheme';
-import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../../lib/supabase';
 import { useSessionStore } from '../../../stores/session';
 import { useDataScope } from '../../../lib/dataScope';
@@ -18,7 +17,6 @@ export default function PlaceDetailScreen() {
   const insets = useSafeAreaInsets();
   const { tokens } = useTheme();
   const router = useRouter();
-  const queryClient = useQueryClient();
   const userId = useSessionStore((s) => s.session?.user.id);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { width: screenWidth } = useWindowDimensions();
@@ -98,7 +96,7 @@ export default function PlaceDetailScreen() {
     return () => {
       mounted = false;
     };
-  }, [place?.id]);
+  }, [place?.id, place?.lat, place?.lng]);
 
   // ── Loading ──────────────────────────────────────────────────────────────
   if (isLoading) {
@@ -115,7 +113,7 @@ export default function PlaceDetailScreen() {
   if (isError || !place) {
     return (
       <View className="flex-1 bg-bg justify-center items-center px-lg" style={{ paddingTop: insets.top }}>
-        <Text className="font-inter-bold text-h2 text-text text-center mb-sm">Couldn't load place</Text>
+        <Text className="font-inter-bold text-h2 text-text text-center mb-sm">Couldn&apos;t load place</Text>
         <Text className="font-sans text-body text-text-muted text-center mb-lg">
           This place might not exist or there was a network error.
         </Text>

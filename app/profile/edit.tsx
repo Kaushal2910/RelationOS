@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { View, Text, TextInput, Pressable, ActivityIndicator, Image, Alert, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -26,19 +26,18 @@ export default function EditProfileScreen() {
   const { data: profile } = useProfile(userId);
   const updateProfile = useUpdateProfile(userId);
 
-  const [displayName, setDisplayName] = useState('');
-  const [city, setCity] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  // Draft-over-derived form state: fields read from the loaded profile until the
+  // user edits them, so no setState-in-effect prefill is needed.
+  const [draft, setDraft] = useState<{ displayName?: string; city?: string }>({});
+  const displayName = draft.displayName ?? profile?.display_name ?? '';
+  const city = draft.city ?? profile?.city ?? 'Pune';
+  const setDisplayName = (value: string) => setDraft((d) => ({ ...d, displayName: value }));
+  const setCity = (value: string) => setDraft((d) => ({ ...d, city: value }));
+  // The avatar is never edited locally — it only changes when a new upload
+  // resolves into the profile query, so it is derived rather than stored.
+  const avatarUrl = profile?.avatar_url ?? null;
   const [localPhotoUri, setLocalPhotoUri] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
-
-  useEffect(() => {
-    if (profile) {
-      setDisplayName(profile.display_name ?? '');
-      setCity(profile.city ?? 'Pune');
-      setAvatarUrl(profile.avatar_url ?? null);
-    }
-  }, [profile]);
 
   const handlePickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({

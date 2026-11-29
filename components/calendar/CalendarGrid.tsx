@@ -1,5 +1,4 @@
 import { View, Text, Pressable } from 'react-native';
-import { useTheme } from '../../theme/useTheme';
 import { format, startOfWeek, addDays, isSameDay, isSameMonth, startOfMonth, endOfMonth } from 'date-fns';
 
 interface CalendarGridProps {
@@ -26,7 +25,6 @@ export function CalendarGrid({
   onPreviousMonth,
   onNextMonth,
 }: CalendarGridProps) {
-  const { tokens } = useTheme();
 
   // Generate days for the month
   const monthStart = startOfMonth(month);

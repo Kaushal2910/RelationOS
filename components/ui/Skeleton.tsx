@@ -1,9 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, View } from 'react-native';
 
 /** Pulsing shimmer block. Uses built-in Animated (no worklets) for a safe, subtle pulse. */
 export function Skeleton({ className = '' }: { className?: string }) {
-  const opacity = useRef(new Animated.Value(0.4)).current;
+  // Lazy state init: the Animated.Value must be created exactly once and never
+  // during render, so it is not recreated on re-render (unlike useRef().current).
+  const [opacity] = useState(() => new Animated.Value(0.4));
 
   useEffect(() => {
     const loop = Animated.loop(

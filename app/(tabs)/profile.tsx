@@ -259,7 +259,7 @@ export default function ProfileScreen() {
                   <Palette size={20} color={tokens.primary} />
                   <View className="flex-1">
                     <Text className="font-inter text-body text-text">Match system</Text>
-                    <Text className="font-inter text-caption text-text-subtle">Follow your device's light or dark setting</Text>
+                    <Text className="font-inter text-caption text-text-subtle">Follow your device&apos;s light or dark setting</Text>
                   </View>
                 </View>
                 <Switch
@@ -347,7 +347,7 @@ export default function ProfileScreen() {
             <Text className="mb-xs font-inter-bold text-h2 text-text">Delete Account?</Text>
             <Text className="mb-sm font-sans text-body text-text-muted">
               This permanently deletes your account, your photos, and the memories and plans you
-              created. Your partner's account and the memories they made are never touched.
+              created. Your partner&apos;s account and the memories they made are never touched.
               This cannot be undone.
             </Text>
             <Text className="mb-sm font-sans text-caption text-text-muted">Type DELETE to confirm:</Text>

@@ -1,5 +1,5 @@
-import { useState, useRef } from 'react';
-import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, Animated } from 'react-native';
+import { useState } from 'react';
+import { View, Text, Pressable, ScrollView, Alert, Animated } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -11,7 +11,7 @@ import { resizeIfNeeded } from '../../../lib/imageResize';
 import { useSessionStore } from '../../../stores/session';
 import { useProfile } from '../../../lib/queries/useProfile';
 import { useTheme } from '../../../theme/useTheme';
-import { Sparkles, Eye, Repeat, Check } from 'lucide-react-native';
+import { Eye, Repeat, Check } from 'lucide-react-native';
 
 export default function SnapPreviewScreen() {
   const insets = useSafeAreaInsets();
@@ -28,8 +28,9 @@ export default function SnapPreviewScreen() {
   const [caption, setCaption] = useState('');
   const [viewMode, setViewMode] = useState<'once' | 'twice'>('once');
   const [showSuccess, setShowSuccess] = useState(false);
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const scaleAnim = useRef(new Animated.Value(0.5)).current;
+  // Lazy state init: created once, safe to read during render.
+  const [fadeAnim] = useState(() => new Animated.Value(0));
+  const [scaleAnim] = useState(() => new Animated.Value(0.5));
 
   const handleSend = async () => {
     if (!uri || !userId || !coupleId) {

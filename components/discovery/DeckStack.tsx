@@ -1,7 +1,7 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { useAnimatedStyle, withSpring, useSharedValue } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { SwipeableCard } from './SwipeableCard';
@@ -10,7 +10,6 @@ import { PlaceCardSkeleton } from '../ui/Skeleton';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorState } from '../ui/ErrorState';
 import { GestureHint } from './GestureHint';
-import { useTheme } from '../../theme/useTheme';
 import { useSessionStore } from '../../stores/session';
 import { useDeck, deckKeys } from '../../lib/queries/useDeck';
 import { useDiscoveryStore } from '../../stores/discovery';
@@ -28,7 +27,6 @@ import type { SwipeDecision } from '../../lib/database.types';
  * dismisses itself on the first interaction.
  */
 export function DeckStack() {
-  const { tokens } = useTheme();
   const qc = useQueryClient();
   const router = useRouter();
   const userId = useSessionStore((s) => s.session?.user.id);
@@ -52,7 +50,8 @@ export function DeckStack() {
   // Gesture tutorial overlay — hides forever once the user starts swiping.
   const [showHint, setShowHint] = useState(true);
 
-  const safePlaces = places ?? [];
+  // Memoised so the `useCallback` below does not re-create on every render.
+  const safePlaces = useMemo(() => places ?? [], [places]);
   const count = safePlaces.length;
 
   const { height: screenHeight, width: screenWidth } = useWindowDimensions();
@@ -71,20 +70,6 @@ export function DeckStack() {
     cardWidth = cardHeight * (3 / 4);
   }
 
-  // Background card animated values (springs background cards to new positions
-  // when the index changes).
-  const bg1Scale = useSharedValue(0.95);
-  const bg1TranslateY = useSharedValue(12);
-  const bg2Scale = useSharedValue(0.90);
-  const bg2TranslateY = useSharedValue(24);
-
-  const bg1AnimStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: bg1Scale.value }, { translateY: bg1TranslateY.value }],
-  }));
-  const bg2AnimStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: bg2Scale.value }, { translateY: bg2TranslateY.value }],
-  }));
-
   // Wrap index so deck cycles. getCard(i) returns the place at that position
   // (mod length) or null if deck is empty.
   const getCard = (offset: number): Place | null => {
@@ -95,12 +80,7 @@ export function DeckStack() {
   const advanceDeck = useCallback(() => {
     setCurrentIndex((prev) => (prev + 1) % count);
     setSwipeCount((c) => c + 1);
-    // Reset background shared values back to their resting positions after the swap.
-    bg1Scale.value = 0.95;
-    bg1TranslateY.value = 12;
-    bg2Scale.value = 0.90;
-    bg2TranslateY.value = 24;
-  }, [count, bg1Scale, bg1TranslateY, bg2Scale, bg2TranslateY]);
+  }, [count]);
 
   // Optimistic lock: one swipe at a time. Prevents double-swipes from firing
   // twice when the user flicks fast (the card remounts on advance).
@@ -200,7 +180,7 @@ export function DeckStack() {
         {/* Next card 2 (bottom) */}
         {next2 ? (
           <Animated.View
-            style={[styles.behindCard, bg2AnimStyle, { zIndex: 10 }]}
+            style={[styles.behindCard, styles.bgCard2, { zIndex: 10 }]}
             pointerEvents="none"
           >
             <PlaceCardBody place={next2} />
@@ -210,7 +190,7 @@ export function DeckStack() {
         {/* Next card 1 (middle) */}
         {next1 ? (
           <Animated.View
-            style={[styles.behindCard, bg1AnimStyle, { zIndex: 20 }]}
+            style={[styles.behindCard, styles.bgCard1, { zIndex: 20 }]}
             pointerEvents="none"
           >
             <PlaceCardBody place={next1} />
@@ -255,5 +235,12 @@ const styles = StyleSheet.create({
   },
   behindCard: {
     ...StyleSheet.absoluteFill,
+  },
+  // Static depth offsets for the two stacked cards behind the active one.
+  bgCard1: {
+    transform: [{ scale: 0.95 }, { translateY: 12 }],
+  },
+  bgCard2: {
+    transform: [{ scale: 0.9 }, { translateY: 24 }],
   },
 });

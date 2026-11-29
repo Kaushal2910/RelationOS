@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TextField } from '../../components/ui/TextField';
@@ -17,15 +17,15 @@ export default function OnboardingProfileScreen() {
   const { data: profile } = useProfile(userId);
   const updateProfile = useUpdateProfile(userId);
 
-  const [name, setName] = useState('');
-  const [city, setCity] = useState('Pune');
+  // The form is a draft on top of the loaded profile: until the user edits a
+  // field it reads straight through to the server value. That prefills the name
+  // captured at sign-up without a setState-in-effect cascade.
+  const [draft, setDraft] = useState<{ name?: string; city?: string }>({});
+  const name = draft.name ?? profile?.display_name ?? '';
+  const city = draft.city ?? profile?.city ?? 'Pune';
+  const setName = (value: string) => setDraft((d) => ({ ...d, name: value }));
+  const setCity = (value: string) => setDraft((d) => ({ ...d, city: value }));
   const [nameError, setNameError] = useState<string | null>(null);
-
-  // Prefill the name captured at sign-up once the profile loads.
-  useEffect(() => {
-    if (profile?.display_name) setName(profile.display_name);
-    if (profile?.city) setCity(profile.city);
-  }, [profile?.display_name, profile?.city]);
 
   const onSubmit = () => {
     const trimmed = name.trim();

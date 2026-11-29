@@ -1,14 +1,12 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { applyScope, coupleIdForInsert, type DataScope } from '../dataScope';
+import { scopeKey } from '../scope';
 import type { MemoryRow, MemoryMediaRow } from '../database.types';
 import type { Place } from '../../types/place';
 
-/**
- * Query keys are keyed by the ownership scope (couple id when paired, user id
- * when solo) so caches never leak between the two states.
- */
-const scopeKey = (scope: DataScope) => scope.coupleId ?? scope.userId ?? 'anonymous';
+// Query keys are keyed by the ownership scope (couple id when paired, user id
+// when solo) so caches never leak between the two states.
 
 export const memoryKeys = {
   byScope: (scope: DataScope) => ['memories', scopeKey(scope)] as const,

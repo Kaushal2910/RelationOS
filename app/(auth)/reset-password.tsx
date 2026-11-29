@@ -128,7 +128,7 @@ export default function ResetPasswordScreen() {
           <>
             <Text className="mb-xs font-display text-h1 text-text">Choose a new password</Text>
             <Text className="mb-lg font-sans text-body text-text-muted">
-              Pick a strong password you'll remember.
+              Pick a strong password you&apos;ll remember.
             </Text>
 
             <Controller

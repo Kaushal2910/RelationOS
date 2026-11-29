@@ -15,11 +15,11 @@ import { format, startOfMonth, endOfMonth, addMonths, isSameDay, parseISO } from
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import type { DataScope } from '../../lib/dataScope';
+import { scopeKey } from '../../lib/scope';
 
 function useMemoriesMonth(scope: DataScope, monthStart: string, monthEnd: string) {
-  const scopeKey = scope.coupleId ?? scope.userId ?? 'anonymous';
   return useQuery({
-    queryKey: ['memories', scopeKey, 'month', monthStart, monthEnd],
+    queryKey: ['memories', scopeKey(scope), 'month', monthStart, monthEnd],
     queryFn: async () => {
       const { data, error } = await applyScope(
         supabase
@@ -77,11 +77,14 @@ export default function CalendarScreen() {
     format(monthEnd, 'yyyy-MM-dd')
   );
 
-  // Nostalgia memory (random from "on this day")
+  // Nostalgia memory: one "on this day" memory, rotated deterministically by
+  // the selected day. A Math.random() pick is impure during render and would
+  // change on every re-render; this stays stable and still cycles over days.
   const nostalgiaMemory = useMemo<Memory | null>(() => {
     if (!memories || memories.length === 0) return null;
-    return memories[Math.floor(Math.random() * memories.length)];
-  }, [memories]);
+    const dayIndex = Math.floor(selectedDate.getTime() / 86_400_000);
+    return memories[dayIndex % memories.length];
+  }, [memories, selectedDate]);
 
   // Calendar items for selected date
   const selectedDateItems = useMemo<CalendarItem[]>(() => {

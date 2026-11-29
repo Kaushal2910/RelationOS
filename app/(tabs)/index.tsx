@@ -3,17 +3,17 @@ import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, Modal } fr
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Heart, Calendar, Camera, User, Flame, Compass, ArrowRight, Star, Coffee, Sparkles, Eye, ClipboardList } from 'lucide-react-native';
+import { Calendar, Camera, User, Flame, ArrowRight, Star, Coffee, Sparkles, ClipboardList } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../theme/useTheme';
 import { useSessionStore } from '../../stores/session';
 import { useProfile, useCouple, usePartnerProfile } from '../../lib/queries/useProfile';
 import { useDataScope } from '../../lib/dataScope';
-import { useNextCalendarItem, useCalendarMonth, useUnloggedPastCalendarItem } from '../../lib/queries/useCalendar';
+import { useNextCalendarItem, useUnloggedPastCalendarItem } from '../../lib/queries/useCalendar';
 import { useLatestMemory, useRecentMemories } from '../../lib/queries/useMemories';
 import { useActiveSnaps, useViewDailySnap, DailySnapWithUrl } from '../../lib/queries/useDailySnaps';
 import { getSignedMemoryUrl } from '../../lib/storage';
-import { differenceInDays, parseISO, format, subDays } from 'date-fns';
+import { differenceInDays, parseISO, format } from 'date-fns';
 import { logger } from '../../lib/logger';
 import { Skeleton } from '../../components/ui/Skeleton';
 
@@ -37,7 +37,7 @@ export default function DashboardScreen() {
   const scope = useDataScope();
 
   const { data: couple, isLoading: isLoadingCouple } = useCouple(coupleId ?? undefined);
-  const { data: partner, isLoading: isLoadingPartner } = usePartnerProfile(userId, coupleId ?? undefined);
+  const { data: partner } = usePartnerProfile(userId, coupleId ?? undefined);
   const { data: nextDate, isLoading: isLoadingNextDate } = useNextCalendarItem(scope);
   const { data: latestMemory, isLoading: isLoadingLatestMemory } = useLatestMemory(scope);
   const { data: unloggedPastDate } = useUnloggedPastCalendarItem(scope);
@@ -52,8 +52,22 @@ export default function DashboardScreen() {
   // Fetch recent memories to build the collage
   const { data: recentMemories } = useRecentMemories(scope, 5);
 
-  const [memoryUrl, setMemoryUrl] = useState<string | null>(null);
-  const [collageUrls, setCollageUrls] = useState<string[]>([]);
+  // Signed URLs are async, so they cannot be derived purely — but each cached
+  // value is tagged with the source it was signed for. That lets a stale URL be
+  // dropped during render instead of being cleared by a synchronous setState
+  // inside an effect (which triggers a cascading re-render).
+  const memoryMediaUrl = latestMemory?.media?.[0]?.url;
+  const [signedMemory, setSignedMemory] = useState<{ source: string; url: string } | null>(null);
+  const memoryUrl =
+    signedMemory && memoryMediaUrl && signedMemory.source === memoryMediaUrl
+      ? signedMemory.url
+      : null;
+
+  const [signedCollage, setSignedCollage] = useState<{ source: unknown; urls: string[] } | null>(
+    null
+  );
+  const collageUrls =
+    signedCollage && signedCollage.source === recentMemories ? signedCollage.urls : [];
 
   // Find partner's unread snap
   const partnerSnap = useMemo(() => {
@@ -69,34 +83,39 @@ export default function DashboardScreen() {
 
   // Fetch signed URL for private memory media
   useEffect(() => {
-    if (latestMemory?.media?.[0]?.url) {
-      getSignedMemoryUrl(latestMemory.media[0].url)
-        .then(setMemoryUrl)
-        .catch((err) => logger.error('[Dashboard] Failed to sign memory URL', err));
-    } else {
-      setMemoryUrl(null);
-    }
-  }, [latestMemory]);
+    if (!memoryMediaUrl) return;
+    let cancelled = false;
+    getSignedMemoryUrl(memoryMediaUrl)
+      .then((url) => {
+        if (!cancelled) setSignedMemory({ source: memoryMediaUrl, url });
+      })
+      .catch((err) => logger.error('[Dashboard] Failed to sign memory URL', err));
+    return () => {
+      cancelled = true;
+    };
+  }, [memoryMediaUrl]);
 
   // Sign URLs for collage images and randomize them
   useEffect(() => {
-    if (recentMemories) {
-      const mediaUrls = recentMemories
-        .flatMap((m: any) => m.media ?? [])
-        .map((med: any) => med.url);
+    if (!recentMemories) return;
+    const mediaUrls = recentMemories
+      .flatMap((m) => m.media ?? [])
+      .map((med) => med.url)
+      .filter((url): url is string => !!url);
+    if (mediaUrls.length === 0) return;
 
-      if (mediaUrls.length > 0) {
-        Promise.all(mediaUrls.map((url: string) => getSignedMemoryUrl(url)))
-          .then((urls) => {
-            // Randomly shuffle and take up to 5 images for the collage
-            const shuffled = [...urls].sort(() => 0.5 - Math.random()).slice(0, 5);
-            setCollageUrls(shuffled);
-          })
-          .catch((err) => logger.error('[Dashboard] Failed to sign collage URLs', err));
-      } else {
-        setCollageUrls([]);
-      }
-    }
+    let cancelled = false;
+    Promise.all(mediaUrls.map((url) => getSignedMemoryUrl(url)))
+      .then((urls) => {
+        if (cancelled) return;
+        // Randomly shuffle and take up to 5 images for the collage
+        const shuffled = [...urls].sort(() => 0.5 - Math.random()).slice(0, 5);
+        setSignedCollage({ source: recentMemories, urls: shuffled });
+      })
+      .catch((err) => logger.error('[Dashboard] Failed to sign collage URLs', err));
+    return () => {
+      cancelled = true;
+    };
   }, [recentMemories]);
 
   // Streak Calculation — uses last_streak_date (the real couples column;
@@ -111,7 +130,7 @@ export default function DashboardScreen() {
     } catch {
       return 0;
     }
-  }, [couple?.last_streak_date, couple?.streak_count]);
+  }, [couple]);
 
   const handleStreakPress = () => {
     if (!coupleId) {
@@ -190,7 +209,7 @@ export default function DashboardScreen() {
               {viewingSnap.caption && (
                 <View className="absolute bottom-base left-base right-base bg-black/60 p-base rounded-xl">
                   <Text className="text-white text-center font-inter italic">
-                    "{viewingSnap.caption}"
+                    &quot;{viewingSnap.caption}&quot;
                   </Text>
                 </View>
               )}
@@ -438,7 +457,7 @@ export default function DashboardScreen() {
                   </Text>
                   {latestMemory.note ? (
                     <Text className="font-inter text-label text-text-subtle mt-xs italic" numberOfLines={2}>
-                      "{latestMemory.note}"
+                      &quot;{latestMemory.note}&quot;
                     </Text>
                   ) : (
                     <Text className="font-inter text-caption text-text-subtle mt-xs">

@@ -1,7 +1,6 @@
 import { View, Text, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { format, parseISO } from 'date-fns';
-import { useTheme } from '../../theme/useTheme';
 import type { Memory } from '../../lib/queries/useMemories';
 
 interface NostalgiaCardProps {
@@ -9,7 +8,6 @@ interface NostalgiaCardProps {
 }
 
 export function NostalgiaCard({ memory }: NostalgiaCardProps) {
-  const { tokens } = useTheme();
   const router = useRouter();
   const dateStr = memory.memory_date ? format(parseISO(memory.memory_date), 'MMMM d, yyyy') : '';
 

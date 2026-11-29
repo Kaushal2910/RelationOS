@@ -10,7 +10,6 @@ import type { Place } from '../types/place';
 interface DiscoveryState {
   /** A fresh match waiting to be celebrated (cleared on dismiss). */
   pendingMatch: { place: Place; coupleId: string } | null;
-  matchOverlayVisible: boolean;
 
   /** Active deck filters (all optional — no filter = all places). */
   filters: {
@@ -27,12 +26,11 @@ interface DiscoveryState {
 
 export const useDiscoveryStore = create<DiscoveryState>((set) => ({
   pendingMatch: null,
-  matchOverlayVisible: false,
 
   filters: {},
 
-  setPendingMatch: (match) => set({ pendingMatch: match, matchOverlayVisible: true }),
-  clearMatch: () => set({ pendingMatch: null, matchOverlayVisible: false }),
+  setPendingMatch: (match) => set({ pendingMatch: match }),
+  clearMatch: () => set({ pendingMatch: null }),
   setFilters: (filters) => set({ filters }),
   resetFilters: () => set({ filters: {} }),
 }));

@@ -28,13 +28,3 @@ export const signUpSchema = z.object({
   password: passwordSchema,
 });
 export type SignUpValues = z.infer<typeof signUpSchema>;
-
-export const profileSchema = z.object({
-  displayName: z
-    .string()
-    .trim()
-    .min(2, 'Please enter your name')
-    .max(40, 'That’s a bit long'),
-  city: z.string().trim().min(1, 'Pick your city').default('Pune'),
-});
-export type ProfileValues = z.infer<typeof profileSchema>;

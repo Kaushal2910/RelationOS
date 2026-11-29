@@ -11,7 +11,6 @@ import {
   skipPairing,
   pairingErrorMessage,
 } from '../lib/pairing';
-import { supabase } from '../lib/supabase';
 
 jest.mock('../lib/supabase', () => {
   // Query builder: every method returns the builder itself, and the builder is
@@ -58,8 +57,8 @@ jest.mock('../lib/supabase', () => {
   };
 });
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { __from, __insert, __update, __rpc, __setQueue } = require('../lib/supabase') as {
+// Test-only handles exposed by the jest.mock() factory above.
+const { __from, __insert, __update, __rpc, __setQueue } = jest.requireMock('../lib/supabase') as {
   __from: jest.Mock;
   __insert: jest.Mock;
   __update: jest.Mock;
