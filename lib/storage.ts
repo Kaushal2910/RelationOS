@@ -123,9 +123,11 @@ export async function deleteMemoryPhoto(path: string): Promise<void> {
 }
 
 /**
- * Sign multiple memory-media paths in ONE round trip via the definer
- * `sign_media_urls` RPC (folder-ownership validated server-side). Falls back
- * to parallel per-path signing if the RPC is unavailable or partially fails.
+ * Sign multiple memory-media paths in ONE round trip with the native
+ * `createSignedUrls(paths, ttl)` call. Storage enforces object RLS per path,
+ * so no definer RPC is needed (the old `sign_media_urls` RPC was dropped in
+ * migration 0023 together with the `storage.create_signed_urls` call it broke
+ * on). Only the paths Storage could not sign fall back to per-path signing.
  * Cost hardening 2026-08-09: memory detail + dashboard collage no longer make
  * N sequential requests.
  */
@@ -134,10 +136,12 @@ export async function signMemoryUrlsBatch(paths: string[]): Promise<Map<string, 
   if (paths.length === 0) return result;
 
   try {
-    const { data, error } = await supabase.rpc('sign_media_urls', { p_paths: paths });
+    const { data, error } = await supabase.storage
+      .from(MEMORY_MEDIA_BUCKET)
+      .createSignedUrls(paths, 3600); // 1 hour expiry, same as single-path
     if (!error && data) {
-      for (const row of data as { path: string; signed_url: string | null }[]) {
-        if (row.signed_url) result.set(row.path, row.signed_url);
+      for (const row of data) {
+        if (row.path && row.signedUrl) result.set(row.path, row.signedUrl);
       }
       if (result.size === paths.length) return result; // full success, done
     }
@@ -145,8 +149,9 @@ export async function signMemoryUrlsBatch(paths: string[]): Promise<Map<string, 
     // fall through to per-path signing
   }
 
+  const missing = paths.filter((p) => !result.has(p));
   const settled = await Promise.allSettled(
-    paths.map(async (p) => ({ p, url: await getSignedMemoryUrl(p) })),
+    missing.map(async (p) => ({ p, url: await getSignedMemoryUrl(p) })),
   );
   for (const s of settled) {
     if (s.status === 'fulfilled') result.set(s.value.p, s.value.url);

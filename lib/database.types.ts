@@ -1,10 +1,25 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: '14.5';
+  graphql_public: {
+    Tables: {
+      [_ in never]: never;
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      graphql: {
+        Args: { extensions?: Json; operationName?: string; query?: string; variables?: Json };
+        Returns: Json;
+      };
+    };
+    Enums: {
+      [_ in never]: never;
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
   };
   public: {
     Tables: {
@@ -24,6 +39,7 @@ export type Database = {
           type: string;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           couple_id?: string | null;
           created_at?: string | null;
@@ -84,19 +100,26 @@ export type Database = {
           id: string;
           last_streak_date: string | null;
           paired_at: string | null;
+          purge_after: string | null;
           status: Database['public']['Enums']['couple_status'];
           streak_count: number;
+          timezone: string;
+          unpaired_at: string | null;
           updated_at: string | null;
           user_a_id: string;
           user_b_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           id?: string;
           last_streak_date?: string | null;
           paired_at?: string | null;
+          purge_after?: string | null;
           status?: Database['public']['Enums']['couple_status'];
           streak_count?: number;
+          timezone?: string;
+          unpaired_at?: string | null;
           updated_at?: string | null;
           user_a_id: string;
           user_b_id?: string | null;
@@ -106,8 +129,11 @@ export type Database = {
           id?: string;
           last_streak_date?: string | null;
           paired_at?: string | null;
+          purge_after?: string | null;
           status?: Database['public']['Enums']['couple_status'];
           streak_count?: number;
+          timezone?: string;
+          unpaired_at?: string | null;
           updated_at?: string | null;
           user_a_id?: string;
           user_b_id?: string | null;
@@ -132,20 +158,25 @@ export type Database = {
       daily_snaps: {
         Row: {
           caption: string | null;
+          consumed_at: string | null;
           couple_id: string;
           created_at: string | null;
           deleted_at: string | null;
+          expires_at: string;
           id: string;
           media_path: string;
           sender_id: string;
           view_mode: string;
           views_count: number;
         };
+        ComputedFields: never;
         Insert: {
           caption?: string | null;
+          consumed_at?: string | null;
           couple_id: string;
           created_at?: string | null;
           deleted_at?: string | null;
+          expires_at?: string;
           id?: string;
           media_path: string;
           sender_id: string;
@@ -154,9 +185,11 @@ export type Database = {
         };
         Update: {
           caption?: string | null;
+          consumed_at?: string | null;
           couple_id?: string;
           created_at?: string | null;
           deleted_at?: string | null;
+          expires_at?: string;
           id?: string;
           media_path?: string;
           sender_id?: string;
@@ -193,6 +226,7 @@ export type Database = {
           stack: string | null;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           app_version?: string | null;
           created_at?: string;
@@ -228,6 +262,7 @@ export type Database = {
           expires_at: string;
           used_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           code: string;
           couple_id: string;
@@ -275,6 +310,7 @@ export type Database = {
           title: string | null;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           calendar_item_id?: string | null;
           couple_id?: string | null;
@@ -342,6 +378,7 @@ export type Database = {
           type: string;
           url: string;
         };
+        ComputedFields: never;
         Insert: {
           blurhash?: string | null;
           created_at?: string | null;
@@ -379,6 +416,7 @@ export type Database = {
           position: number | null;
           url: string;
         };
+        ComputedFields: never;
         Insert: {
           blurhash?: string | null;
           created_at?: string | null;
@@ -430,6 +468,7 @@ export type Database = {
           timings: Json | null;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           address?: string | null;
           area?: string | null;
@@ -482,7 +521,9 @@ export type Database = {
       };
       profiles: {
         Row: {
+          age_verified_at: string | null;
           avatar_url: string | null;
+          birth_date: string | null;
           city: string | null;
           couple_id: string | null;
           created_at: string | null;
@@ -490,10 +531,15 @@ export type Database = {
           id: string;
           onboarded_at: string | null;
           pairing_skipped_at: string | null;
+          privacy_accepted_at: string | null;
+          terms_accepted_at: string | null;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
+          age_verified_at?: string | null;
           avatar_url?: string | null;
+          birth_date?: string | null;
           city?: string | null;
           couple_id?: string | null;
           created_at?: string | null;
@@ -501,10 +547,14 @@ export type Database = {
           id: string;
           onboarded_at?: string | null;
           pairing_skipped_at?: string | null;
+          privacy_accepted_at?: string | null;
+          terms_accepted_at?: string | null;
           updated_at?: string | null;
         };
         Update: {
+          age_verified_at?: string | null;
           avatar_url?: string | null;
+          birth_date?: string | null;
           city?: string | null;
           couple_id?: string | null;
           created_at?: string | null;
@@ -512,6 +562,8 @@ export type Database = {
           id?: string;
           onboarded_at?: string | null;
           pairing_skipped_at?: string | null;
+          privacy_accepted_at?: string | null;
+          terms_accepted_at?: string | null;
           updated_at?: string | null;
         };
         Relationships: [
@@ -524,32 +576,6 @@ export type Database = {
           },
         ];
       };
-      redeem_attempts: {
-        Row: {
-          attempted_at: string;
-          id: number;
-          user_id: string;
-        };
-        Insert: {
-          attempted_at?: string;
-          id?: never;
-          user_id: string;
-        };
-        Update: {
-          attempted_at?: string;
-          id?: never;
-          user_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: 'redeem_attempts_user_id_fkey';
-            columns: ['user_id'];
-            isOneToOne: false;
-            referencedRelation: 'profiles';
-            referencedColumns: ['id'];
-          },
-        ];
-      };
       swipes: {
         Row: {
           created_at: string | null;
@@ -558,6 +584,7 @@ export type Database = {
           place_id: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           decision: Database['public']['Enums']['swipe_decision'];
@@ -599,6 +626,7 @@ export type Database = {
           place_id: string;
           status: Database['public']['Enums']['item_status'] | null;
         };
+        ComputedFields: never;
         Insert: {
           both_liked_at?: string | null;
           couple_id?: string | null;
@@ -646,13 +674,25 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      current_couple_id: { Args: never; Returns: string };
-      delete_account: { Args: never; Returns: undefined };
-      expire_old_wishlist: { Args: never; Returns: number };
+      create_invite_code: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          code: string;
+          couple_id: string;
+          expires_at: string;
+        }[];
+      };
+      current_couple_id: { Args: Record<PropertyKey, never>; Returns: string };
+      delete_account: { Args: Record<PropertyKey, never>; Returns: undefined };
+      expire_old_wishlist: { Args: Record<PropertyKey, never>; Returns: number };
       get_deck_for_user: {
         Args: {
           p_city?: string;
+          p_lat?: number;
+          p_limit?: number;
+          p_lng?: number;
           p_moods?: string[];
+          p_offset?: number;
           p_price_level?: number;
           p_user_id: string;
         };
@@ -688,7 +728,7 @@ export type Database = {
         };
       };
       get_unlogged_past_calendar_item: {
-        Args: { p_couple_id: string };
+        Args: { p_couple_id?: string };
         Returns: {
           couple_id: string | null;
           created_at: string | null;
@@ -721,20 +761,41 @@ export type Database = {
           place_id: string;
         }[];
       };
-      merge_solo_data_on_pair: { Args: never; Returns: number };
-      redeem_invite_code: { Args: { p_code: string }; Returns: string };
-      sign_media_urls: {
-        Args: { p_paths: string[] };
+      merge_solo_data_on_pair: { Args: Record<PropertyKey, never>; Returns: number };
+      purge_expired_daily_snaps: {
+        Args: Record<PropertyKey, never>;
         Returns: {
-          path: string;
-          signed_url: string;
+          bucket: string;
+          media_path: string;
         }[];
       };
-      unpair_me: { Args: never; Returns: undefined };
-      view_daily_snap: { Args: { p_snap_id: string }; Returns: boolean };
+      purge_expired_unpaired_couples: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          bucket: string;
+          media_path: string;
+        }[];
+      };
+      record_swipe: {
+        Args: { p_decision: Database['public']['Enums']['swipe_decision']; p_place_id: string };
+        Returns: {
+          matched: boolean;
+          place_id: string;
+        }[];
+      };
+      redeem_invite_code: { Args: { p_code: string }; Returns: string };
+      unpair_me: { Args: Record<PropertyKey, never>; Returns: undefined };
+      view_daily_snap: {
+        Args: { p_snap_id: string };
+        Returns: {
+          consumed: boolean;
+          media_path: string;
+          views_count: number;
+        }[];
+      };
     };
     Enums: {
-      couple_status: 'pending' | 'active';
+      couple_status: 'pending' | 'active' | 'unpaired';
       item_status: 'planned' | 'done' | 'cancelled';
       mood_tag:
         | 'romantic'
@@ -786,9 +847,7 @@ export type Tables<
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Views'])
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'] &
       DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Views'])[TableName] extends {
       Row: infer R;
@@ -811,9 +870,7 @@ export type TablesInsert<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'][TableName] extends {
       Insert: infer I;
     }
@@ -835,9 +892,7 @@ export type TablesUpdate<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'][TableName] extends {
       Update: infer U;
     }
@@ -859,9 +914,7 @@ export type Enums<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums']
     : never) = never,
-> = DefaultSchemaEnumNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums'][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema['Enums']
     ? DefaultSchema['Enums'][DefaultSchemaEnumNameOrOptions]
@@ -875,18 +928,19 @@ export type CompositeTypes<
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']]['CompositeTypes']
     : never) = never,
-> = PublicCompositeTypeNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']]['CompositeTypes'][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema['CompositeTypes']
     ? DefaultSchema['CompositeTypes'][PublicCompositeTypeNameOrOptions]
     : never;
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
-      couple_status: ['pending', 'active'],
+      couple_status: ['pending', 'active', 'unpaired'],
       item_status: ['planned', 'done', 'cancelled'],
       mood_tag: [
         'romantic',

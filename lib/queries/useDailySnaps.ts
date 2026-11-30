@@ -92,14 +92,18 @@ async function fetchActiveSnaps(coupleId: string): Promise<DailySnapRow[]> {
   return (data ?? []) as DailySnapRow[];
 }
 
-// Increment views on a snap via the definer view_daily_snap() RPC (0020). The
-// RPC enforces couple scoping, never lets the sender consume their own views,
-// and returns TRUE once the snap is fully viewed (view_mode once/twice) so the
-// client can hard-delete the storage file instead of leaving soft-orphans.
+// Increment views on a snap via the definer view_daily_snap() RPC (0023). The
+// RPC enforces couple scoping, rejects expired/consumed snaps and never lets
+// the sender consume their own views. It returns { views_count, consumed,
+// media_path }: `consumed` is true once the snap is fully viewed (view_mode
+// once/twice), which is when the client hard-deletes the storage file instead
+// of leaving soft-orphans. `consumed_at` (not deleted_at) tracks that state, so
+// a viewed snap no longer breaks the couple's streak.
 async function viewSnapRpc(snapId: string): Promise<boolean> {
   const { data, error } = await supabase.rpc('view_daily_snap', { p_snap_id: snapId });
   if (error) throw error;
-  return (data as boolean) ?? false;
+  // RETURNS TABLE ⇒ PostgREST always answers with a single-element array.
+  return data?.[0]?.consumed ?? false;
 }
 
 async function createDailySnap(

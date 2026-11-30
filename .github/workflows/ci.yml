@@ -51,14 +51,23 @@ jobs:
         run: npm test
 
   db-migrations:
-    name: DB migrations (local Supabase)
+    name: DB migrations + RLS tests (local Supabase)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
@@ -71,8 +80,21 @@ jobs:
       - name: Apply all migrations and seed from scratch
         run: supabase db reset
 
-      - name: Lint local schema
-        run: supabase db lint --local
+      # `supabase db lint --level error` exits 0 even when it prints error-level
+      # findings (verified against the broken 0020 sign_media_urls RPC), so the
+      # output is inspected as well as the exit code.
+      - name: Lint local schema (error-level findings are fatal)
+        run: |
+          set -euo pipefail
+          findings="$(supabase db lint --local --level error)"
+          printf '%s\n' "$findings"
+          if printf '%s' "$findings" | grep -Eq '"level"[[:space:]]*:[[:space:]]*"error"'; then
+            echo '::error::supabase db lint reported error-level findings.'
+            exit 1
+          fi
+
+      - name: Run RLS + retention integration tests
+        run: npm run test:db
 
       - name: Stop local Supabase
         if: always()

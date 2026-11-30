@@ -25,6 +25,7 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { supabase } from './supabase';
+import type { Database, Json } from './database.types';
 
 /** Structured, already-redacted entry produced by lib/logger.ts. */
 export interface ErrorLogEntry {
@@ -39,25 +40,30 @@ export interface ErrorLogEntry {
 interface ErrorLogRow {
   level: string;
   msg: string;
-  data: Record<string, unknown> | null;
-  error: unknown;
+  data: Json;
+  error: Json;
   stack: string | null;
   platform: string;
   app_version: string | null;
 }
 
+type ErrorLogInsert = Database['public']['Tables']['error_logs']['Insert'];
+
 /**
- * Insert handle to `error_logs` — built LAZILY at flush time. Two reasons:
- *   1. The generated Database type doesn't know this table until 0021 is
- *      pushed and types are regenerated, so `as any` keeps tsc green.
+ * Insert handle to `error_logs` — built LAZILY at flush time.
+ *   1. The table is fully typed (`error_logs`, migration 0021) and the row
+ *      payload below matches its columns — no `as any` escape hatch.
  *   2. logger → errorReporting → supabase → sessionStorage → logger is a
  *      circular import; dereferencing `supabase` at module top level could
  *      run before its export exists depending on boot order and crash the app.
  *      Called only from flush(), the binding is always ready.
- * (user_id is omitted: the server forces it via trigger.)
+ *
+ * `user_id` is omitted on purpose: the 0021 trigger overwrites it with
+ * auth.uid(), so a client can never forge the owner. The generated Insert type
+ * still lists it as required (NOT NULL, no default), hence the single cast.
  */
-function insertErrorLogs(rows: ErrorLogRow[]): Promise<{ error: { message: string } | null }> {
-  return (supabase as any).from('error_logs').insert(rows);
+function insertErrorLogs(rows: ErrorLogRow[]): PromiseLike<{ error: { message: string } | null }> {
+  return supabase.from('error_logs').insert(rows as ErrorLogInsert[]);
 }
 
 const FLUSH_INTERVAL_MS = 10_000;
@@ -93,8 +99,9 @@ async function flush(): Promise<void> {
     const rows: ErrorLogRow[] = batch.map((e) => ({
       level: e.level,
       msg: e.msg,
-      data: e.data ?? null,
-      error: e.error ?? null,
+      // logger.ts only ever emits JSON-safe values (it stringifies + redacts).
+      data: (e.data ?? null) as Json,
+      error: (e.error ?? null) as Json,
       stack: e.stack ?? null,
       platform: Platform.OS,
       app_version: Constants.expoConfig?.version ?? null,
