@@ -72,6 +72,7 @@
     "db:reset": "supabase db reset",
     "db:status": "supabase status",
     "db:lint": "supabase db lint --local",
+    "test:db": "node scripts/test-db-rls.mjs",
     "env:local": "node scripts/dev-env.mjs --mode=localhost",
     "env:emulator": "node scripts/dev-env.mjs --mode=emulator",
     "env:lan": "node scripts/dev-env.mjs --mode=lan",

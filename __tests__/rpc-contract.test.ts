@@ -28,6 +28,9 @@ const M0014 = readMigration('0014_calendar_rpc.sql');
 const M0003 = readMigration('0003_couples.sql');
 const M0020 = readMigration('0020_account_security_and_indexes.sql');
 const M0021 = readMigration('0021_error_logging.sql');
+const M0022 = readMigration('0022_add_unpaired_couple_status.sql');
+const M0023 = readMigration('0023_core_loop_hardening_and_retention.sql');
+const M0024 = readMigration('0024_redeem_rate_limit_fix.sql');
 
 describe('get_deck_for_user (0019)', () => {
   it('rejects caller-supplied user ids — must verify against auth.uid()', () => {
@@ -79,8 +82,8 @@ describe('redeem_invite_code rate limiting (0019)', () => {
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-function revokePattern(fn: string): RegExp {
-  return new RegExp(`revoke\\s+execute on function ${escapeRegExp(fn)} from public, anon`);
+function revokePattern(fn: string, roles = 'from public, anon'): RegExp {
+  return new RegExp(`revoke\\s+execute on function ${escapeRegExp(fn)} ${roles}`);
 }
 
 describe('execute grants (0019)', () => {
@@ -150,26 +153,236 @@ describe('delete_account (0020)', () => {
   });
 });
 
-describe('view_daily_snap (0020)', () => {
+describe('unpaired couple status (0022)', () => {
+  it('adds the enum value in its own migration (55P04: it cannot be used in the adding transaction)', () => {
+    expect(M0022).toMatch(/alter type public\.couple_status add value if not exists 'unpaired'/);
+    expect(M0022).not.toMatch(/update |insert |create /);
+  });
+});
+
+describe('view_daily_snap (0023)', () => {
+  it('drops the boolean signature before returning the new record shape', () => {
+    expect(M0023).toMatch(/drop function if exists public\.view_daily_snap\(uuid\);/);
+    expect(M0023).toMatch(/returns table \(views_count int, consumed boolean, media_path text\)/);
+  });
+
   it('is couple-scoped, sender-aware, and grant-locked', () => {
-    expect(M0020).toMatch(/create or replace function public\.view_daily_snap\(p_snap_id uuid\)/);
-    expect(M0020).toMatch(/current_couple_id/);
-    expect(M0020).toMatch(/sender_id = v_uid/);
-    expect(M0020).toMatch(revokePattern('public.view_daily_snap(uuid)'));
-    expect(M0020).toMatch(
+    expect(M0023).toMatch(/create function public\.view_daily_snap\(p_snap_id uuid\)/);
+    expect(M0023).toMatch(/current_couple_id/);
+    expect(M0023).toMatch(/sender_id = v_uid/);
+    expect(M0023).toMatch(revokePattern('public.view_daily_snap(uuid)'));
+    expect(M0023).toMatch(
       /grant execute on function public\.view_daily_snap\(uuid\) to authenticated/,
+    );
+  });
+
+  it('serialises concurrent opens and rejects expired/already-viewed snaps', () => {
+    expect(M0023).toMatch(/where id = p_snap_id for update/);
+    expect(M0023).toMatch(/raise exception 'expired'/);
+    expect(M0023).toMatch(/raise exception 'already_viewed'/);
+    expect(M0023).toMatch(/consumed_at = case when v_consumed then now\(\) else consumed_at end/);
+  });
+});
+
+describe('sign_media_urls removal (0023)', () => {
+  it('drops the RPC that called the non-existent storage.create_signed_urls()', () => {
+    expect(M0023).toMatch(/drop function if exists public\.sign_media_urls\(text\[\]\);/);
+    expect(M0023).not.toMatch(/create (or replace )?function public\.sign_media_urls/);
+  });
+});
+
+describe('daily snap core loop (0023)', () => {
+  it('expires snaps after 24h and tracks consumption separately from deletion', () => {
+    expect(M0023).toMatch(/add column expires_at timestamptz not null default/);
+    expect(M0023).toMatch(/interval '24 hours'/);
+    expect(M0023).toMatch(/add column if not exists consumed_at timestamptz/);
+    expect(M0023).toMatch(/daily_snaps_expiry_idx/);
+  });
+
+  it('validates view_mode and removes direct client UPDATE of counters', () => {
+    expect(M0023).toMatch(/daily_snaps_view_mode_check check \(view_mode in \('once', 'twice'\)\)/);
+    expect(M0023).toMatch(
+      /drop policy if exists "daily_snaps update own rows" on public\.daily_snaps/,
+    );
+  });
+
+  it('computes streaks in the couple timezone and ignores consumption', () => {
+    expect(M0023).toMatch(/add column if not exists timezone text not null default/);
+    expect(M0023).toMatch(/now\(\) at time zone v_tz/);
+    expect(M0023).toMatch(/count\(distinct ds\.sender_id\)/);
+    expect(M0023).toMatch(/ds\.deleted_at is null/);
+  });
+});
+
+describe('unpair retention (0023)', () => {
+  it('marks the couple unpaired for 30 days instead of destroying the row', () => {
+    expect(M0023).toMatch(/add column if not exists unpaired_at timestamptz/);
+    expect(M0023).toMatch(/add column if not exists purge_after timestamptz/);
+    expect(M0023).toMatch(/couples_purge_after_idx/);
+    expect(M0023).toMatch(/set status\s+= 'unpaired'/);
+    expect(M0023).toMatch(/interval '30 days'/);
+  });
+
+  it('only archives shared rows — personal (couple_id is null) rows are untouched', () => {
+    expect(M0023).toMatch(
+      /update public\.memories\s+set deleted_at = v_now\s+where couple_id = v_couple/,
+    );
+    expect(M0023).not.toMatch(/update public\.memories[^;]*couple_id is null/);
+  });
+
+  it('keeps the 0011 trigger from clobbering an archived couple', () => {
+    expect(M0023).toMatch(/where id = v_old\s+and status = 'active'/);
+  });
+
+  it('restores that pair content when the same two users re-pair inside 30 days', () => {
+    expect(M0023).toMatch(/c\.status = 'unpaired'/);
+    expect(M0023).toMatch(/deleted_at = v_archived\.unpaired_at/);
+    expect(M0023).toMatch(/set purge_after = null/);
+  });
+
+  it('exposes purge RPCs to service_role only', () => {
+    expect(M0023).toMatch(/create or replace function public\.purge_expired_daily_snaps\(\)/);
+    expect(M0023).toMatch(/create or replace function public\.purge_expired_unpaired_couples\(\)/);
+    expect(M0023).toMatch(
+      revokePattern('public.purge_expired_daily_snaps()', 'from public, anon, authenticated'),
+    );
+    expect(M0023).toMatch(
+      /grant execute on function public\.purge_expired_unpaired_couples\(\) to service_role/,
+    );
+  });
+
+  it('enforces at most one active couple per user across both columns', () => {
+    expect(M0023).toMatch(/create trigger couples_single_active/);
+    expect(M0023).toMatch(/raise exception 'already_in_active_couple'/);
+    expect(M0023).toMatch(/before insert or update of status, user_a_id, user_b_id/);
+  });
+});
+
+describe('redeem_invite_code brute-force lockout (0024)', () => {
+  it('keeps the attempt ledger server-side only (RLS on, no client grants)', () => {
+    expect(M0024).toMatch(/create table if not exists public\.redeem_attempts/);
+    expect(M0024).toMatch(/enable row level security/);
+    expect(M0024).toMatch(
+      /revoke all on table public\.redeem_attempts from public, anon, authenticated/,
+    );
+  });
+
+  it('returns failed attempts as data so the transaction commits (no raise)', () => {
+    const body = M0024.slice(M0024.indexOf('create or replace function public.redeem_invite_code'));
+    expect(body).toMatch(/'error', 'invalid'/);
+    expect(body).toMatch(/'error', 'expired'/);
+    expect(body).toMatch(/'error', 'rate_limited'/);
+    expect(body).not.toMatch(/raise exception 'invalid'/);
+    expect(body).not.toMatch(/raise exception 'expired'/);
+  });
+
+  it('locks out after 5 failed attempts in a rolling 15 minutes', () => {
+    expect(M0024).toMatch(/interval '15 minutes'/);
+    expect(M0024).toMatch(/v_recent >= 5/);
+  });
+
+  it('serializes per user with an advisory lock and restricts execute to authenticated', () => {
+    expect(M0024).toMatch(/pg_advisory_xact_lock/);
+    expect(M0024).toMatch(/search_path = public, pg_temp/);
+    expect(M0024).toMatch(
+      /revoke all on function public\.redeem_invite_code\(text\) from public, anon;\s*grant execute on function public\.redeem_invite_code\(text\) to authenticated;/,
     );
   });
 });
 
-describe('sign_media_urls (0020)', () => {
-  it('validates folder ownership before signing (no cross-couple URL signing)', () => {
-    expect(M0020).toMatch(/create or replace function public\.sign_media_urls\(p_paths text\[\]\)/);
-    expect(M0020).toMatch(/not_authorized/);
-    expect(M0020).toMatch(revokePattern('public.sign_media_urls(text[])'));
-    expect(M0020).toMatch(
-      /grant execute on function public\.sign_media_urls\(text\[\]\) to authenticated/,
+describe('invite code hardening (0023)', () => {
+  it('splits the catch-all policy so an insert can only target your own pending couple', () => {
+    expect(M0023).toMatch(/drop policy if exists "invite_codes own" on public\.invite_codes/);
+    expect(M0023).toMatch(/create policy "invite_codes insert own pending couple"/);
+    expect(M0023).toMatch(/c\.user_a_id = \(select auth\.uid\(\)\)/);
+    expect(M0023).toMatch(/c\.status = 'pending'/);
+  });
+
+  it('caps code minting per rolling hour (a real, committed cap)', () => {
+    expect(M0023).toMatch(/interval '1 hour'/);
+    expect(M0023).toMatch(/>= 10/);
+    expect(M0023).toMatch(/raise exception 'rate_limited'/);
+    expect(M0023).toMatch(/update public\.invite_codes set used_at = v_now/);
+  });
+
+  it('drops the unreachable 0019 failure ledger (a failed request is rolled back)', () => {
+    expect(M0023).toMatch(/drop table if exists public\.redeem_attempts/);
+  });
+
+  it('mints codes server-side from an unambiguous 31-character alphabet', () => {
+    expect(M0023).toMatch(/create or replace function public\.create_invite_code\(\)/);
+    expect(M0023).toMatch(/ABCDEFGHJKMNPQRSTUVWXYZ23456789/);
+    expect(M0023).toMatch(/exception when unique_violation/);
+  });
+});
+
+describe('consent + defense in depth (0023)', () => {
+  it('enforces 18+ and records consent timestamps', () => {
+    expect(M0023).toMatch(/add column if not exists birth_date date/);
+    expect(M0023).toMatch(/add column if not exists terms_accepted_at timestamptz/);
+    expect(M0023).toMatch(/add column if not exists privacy_accepted_at timestamptz/);
+    expect(M0023).toMatch(/raise exception 'underage'/);
+    expect(M0023).toMatch(/create trigger profiles_adult_only/);
+  });
+
+  it('caps upload size/mime types at the bucket level and publishes core tables', () => {
+    expect(M0023).toMatch(/update storage\.buckets/);
+    expect(M0023).toMatch(/set file_size_limit\s+= 10485760/);
+    expect(M0023).toMatch(/allowed_mime_types/);
+    expect(M0023).toMatch(/add table public\.calendar_items/);
+    expect(M0023).toMatch(/add table public\.daily_snaps/);
+    expect(M0023).toMatch(/alter table public\.calendar_items replica identity full/);
+  });
+
+  it('makes places.external_ref unique for dedupe-safe seeding', () => {
+    expect(M0023).toMatch(/places_external_ref_key/);
+    expect(M0023).toMatch(/where external_ref is not null/);
+  });
+});
+
+describe('record_swipe (0023)', () => {
+  it('is idempotent, place-validated, and reports mutual matches', () => {
+    expect(M0023).toMatch(/create or replace function public\.record_swipe\(/);
+    expect(M0023).toMatch(/raise exception 'invalid_place'/);
+    expect(M0023).toMatch(/on conflict \(user_id, place_id\) do nothing/);
+    expect(M0023).toMatch(/matched := p_decision = 'like'/);
+    expect(M0023).toMatch(revokePattern('public.record_swipe(uuid, public.swipe_decision)'));
+  });
+});
+
+describe('paged deck + solo calendar seek (0023)', () => {
+  it('bounds get_deck_for_user paging and orders by proximity', () => {
+    expect(M0023).toMatch(/least\(greatest\(coalesce\(p_limit, 20\), 1\), 100\)/);
+    expect(M0023).toMatch(/6371 \* acos/);
+    expect(M0023).toMatch(
+      /drop function if exists public\.get_deck_for_user\(uuid, text, text\[\], int\)/,
     );
+  });
+
+  it('lets the calendar seek run solo without a couple_id', () => {
+    expect(M0023).toMatch(
+      /drop function if exists public\.get_unlogged_past_calendar_item\(uuid\)/,
+    );
+    expect(M0023).toMatch(/p_couple_id uuid default null/);
+    expect(M0023).toMatch(/ci\.created_by = v_uid/);
+  });
+});
+
+describe('wishlist expiry moved off the read path (0023)', () => {
+  it('makes expire_old_wishlist service-role only', () => {
+    expect(M0023).toMatch(
+      /revoke execute on function public\.expire_old_wishlist\(\) from public, anon, authenticated/,
+    );
+    expect(M0023).toMatch(
+      /grant execute on function public\.expire_old_wishlist\(\) to service_role/,
+    );
+  });
+
+  it('keeps the 14-day read filter in get_wishlist_for_user', () => {
+    expect(M0023).toMatch(
+      /create or replace function public\.get_wishlist_for_user\(p_user_id uuid\)/,
+    );
+    expect(M0023).toMatch(/interval '14 days'/);
   });
 });
 
@@ -259,6 +472,8 @@ describe('migration set integrity', () => {
       '0019_rpc_idor_and_rate_limit.sql',
       '0020_account_security_and_indexes.sql',
       '0021_error_logging.sql',
+      '0022_add_unpaired_couple_status.sql',
+      '0023_core_loop_hardening_and_retention.sql',
     ];
     for (const name of required) {
       expect(fs.existsSync(path.join(MIGRATIONS_DIR, name))).toBe(true);

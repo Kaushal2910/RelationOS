@@ -49,7 +49,11 @@ export async function redeemInviteCode(code: string): Promise<string> {
     p_code: code.trim().toUpperCase(),
   });
   if (error) throw error;
-  return data as string;
+  const result = data as { ok: boolean; couple_id?: string; error?: string } | null;
+  // Failed attempts come back as a structured result (no exception), so surface
+  // them as errors here to keep pairingErrorMessage's mapping working.
+  if (!result?.ok || !result.couple_id) throw new Error(result?.error ?? 'invalid');
+  return result.couple_id;
 }
 
 /**

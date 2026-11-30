@@ -1,0 +1,33 @@
+# Gitleaks config. Extends the default ruleset and adds project-specific rules.
+title = "RelationOS gitleaks config"
+
+[extend]
+useDefault = true
+
+# Project-specific secret shapes the default ruleset does not cover.
+[[rules]]
+id = "supabase-secret-key"
+description = "Supabase secret (service-role) API key"
+regex = '''\bsb_secret_[A-Za-z0-9_-]{16,}\b'''
+keywords = ["sb_secret_"]
+
+[[rules]]
+id = "cloudflare-r2-credentials"
+description = "Cloudflare R2 access key id / secret access key assignment"
+regex = '''(?i)r2[_-]?(?:access[_-]?key[_-]?id|secret[_-]?access[_-]?key)["']?[ \t]*[:=][ \t]*["']?[A-Za-z0-9/+_-]{20,}'''
+keywords = ["r2_access", "r2-access", "r2_secret", "r2-secret", "r2accesskey", "r2secret"]
+
+[[rules]]
+id = "apple-p8-auth-key-file"
+description = "Apple .p8 private key file (APNs / Sign in with Apple)"
+path = '''(?i)\.p8$'''
+
+[[rules]]
+id = "firebase-google-services-json"
+description = "Firebase google-services.json (embeds project API keys)"
+path = '''(?i)(?:^|/)google-services\.json$'''
+
+[allowlist]
+description = "Explicit, reviewed false positives only"
+# CI dummy publishable key injected as EXPO_PUBLIC_SUPABASE_KEY in ci.yml (not a secret).
+regexes = ['''sb_publishable_ci_dummy_key''']
