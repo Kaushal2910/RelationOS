@@ -1,5 +1,14 @@
-import { useState, useEffect } from 'react';
-import { View, Text, TextInput, Pressable, ActivityIndicator, Image, Alert, ScrollView } from 'react-native';
+import { useState } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  ActivityIndicator,
+  Image,
+  Alert,
+  ScrollView,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { User, Camera, ArrowLeft, Check } from 'lucide-react-native';
@@ -26,19 +35,18 @@ export default function EditProfileScreen() {
   const { data: profile } = useProfile(userId);
   const updateProfile = useUpdateProfile(userId);
 
-  const [displayName, setDisplayName] = useState('');
-  const [city, setCity] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  // Draft-over-derived form state: fields read from the loaded profile until the
+  // user edits them, so no setState-in-effect prefill is needed.
+  const [draft, setDraft] = useState<{ displayName?: string; city?: string }>({});
+  const displayName = draft.displayName ?? profile?.display_name ?? '';
+  const city = draft.city ?? profile?.city ?? 'Pune';
+  const setDisplayName = (value: string) => setDraft((d) => ({ ...d, displayName: value }));
+  const setCity = (value: string) => setDraft((d) => ({ ...d, city: value }));
+  // The avatar is never edited locally — it only changes when a new upload
+  // resolves into the profile query, so it is derived rather than stored.
+  const avatarUrl = profile?.avatar_url ?? null;
   const [localPhotoUri, setLocalPhotoUri] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
-
-  useEffect(() => {
-    if (profile) {
-      setDisplayName(profile.display_name ?? '');
-      setCity(profile.city ?? 'Pune');
-      setAvatarUrl(profile.avatar_url ?? null);
-    }
-  }, [profile]);
 
   const handlePickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -99,13 +107,16 @@ export default function EditProfileScreen() {
           {
             onSuccess: () => resolve(),
             onError: (err) => reject(err),
-          }
+          },
         );
       });
 
       // The profile now references the new avatar — safe to remove the old one.
       if (oldAvatarPath) {
-        await supabase.storage.from('avatars').remove([oldAvatarPath]).catch(() => {});
+        await supabase.storage
+          .from('avatars')
+          .remove([oldAvatarPath])
+          .catch(() => {});
       }
 
       router.back();
@@ -120,12 +131,12 @@ export default function EditProfileScreen() {
   return (
     <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
       {/* Header */}
-      <View className="flex-row items-center justify-between px-base py-sm border-b border-border bg-surface">
+      <View className="flex-row items-center justify-between border-b border-border bg-surface px-base py-sm">
         <Pressable
           onPress={() => router.back()}
           accessibilityRole="button"
           accessibilityLabel="Go back"
-          className="h-11 w-11 items-center justify-center rounded-full active:scale-90 transition-transform"
+          className="h-11 w-11 items-center justify-center rounded-full transition-transform active:scale-90"
         >
           <ArrowLeft size={22} color={tokens.text} />
         </Pressable>
@@ -135,7 +146,7 @@ export default function EditProfileScreen() {
           disabled={uploading}
           accessibilityRole="button"
           accessibilityLabel="Save profile"
-          className="h-11 w-11 items-center justify-center rounded-full bg-primary-soft active:scale-90 transition-transform"
+          className="h-11 w-11 items-center justify-center rounded-full bg-primary-soft transition-transform active:scale-90"
         >
           {uploading ? (
             <ActivityIndicator size="small" color={tokens.primary} />
@@ -152,49 +163,53 @@ export default function EditProfileScreen() {
         keyboardShouldPersistTaps="handled"
       >
         {/* Avatar Select */}
-        <View className="items-center mb-xl">
+        <View className="mb-xl items-center">
           <Pressable
             onPress={handlePickImage}
-            className="relative active:scale-98 transition-transform duration-100"
+            className="active:scale-98 relative transition-transform duration-100"
           >
-            <View className="w-28 h-28 rounded-full border-4 border-white bg-surface-alt shadow-md overflow-hidden items-center justify-center">
+            <View className="h-28 w-28 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-surface-alt shadow-md">
               {localPhotoUri ? (
-                <Image source={{ uri: localPhotoUri }} className="w-full h-full object-cover" />
+                <Image source={{ uri: localPhotoUri }} className="h-full w-full object-cover" />
               ) : avatarUrl ? (
-                <Image source={{ uri: avatarUrl }} className="w-full h-full object-cover" />
+                <Image source={{ uri: avatarUrl }} className="h-full w-full object-cover" />
               ) : (
                 <User size={56} color={tokens.textMuted} />
               )}
             </View>
-            <View className="absolute bottom-0 right-0 bg-primary w-9 h-9 rounded-full flex items-center justify-center border-2 border-white shadow-sm">
+            <View className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-primary shadow-sm">
               <Camera size={16} color="#ffffff" />
             </View>
           </Pressable>
-          <Text className="font-inter text-caption text-text-subtle mt-sm">Tap to change profile picture</Text>
+          <Text className="font-inter mt-sm text-caption text-text-subtle">
+            Tap to change profile picture
+          </Text>
         </View>
 
         {/* Inputs */}
         <View className="gap-md">
           <View>
-            <Text className="font-inter-semibold text-caption text-text-muted mb-xxs">Display Name</Text>
+            <Text className="mb-xxs font-inter-semibold text-caption text-text-muted">
+              Display Name
+            </Text>
             <TextInput
               value={displayName}
               onChangeText={setDisplayName}
               placeholder="Your display name"
               placeholderTextColor={tokens.textSubtle}
-              className="w-full h-[52px] px-base rounded-xl border border-border bg-surface text-text font-inter text-body shadow-sm focus:border-primary"
+              className="font-inter h-[52px] w-full rounded-xl border border-border bg-surface px-base text-body text-text shadow-sm focus:border-primary"
               maxLength={50}
             />
           </View>
 
           <View>
-            <Text className="font-inter-semibold text-caption text-text-muted mb-xxs">City</Text>
+            <Text className="mb-xxs font-inter-semibold text-caption text-text-muted">City</Text>
             <TextInput
               value={city}
               onChangeText={setCity}
               placeholder="e.g. Pune"
               placeholderTextColor={tokens.textSubtle}
-              className="w-full h-[52px] px-base rounded-xl border border-border bg-surface text-text font-inter text-body shadow-sm focus:border-primary"
+              className="font-inter h-[52px] w-full rounded-xl border border-border bg-surface px-base text-body text-text shadow-sm focus:border-primary"
               maxLength={50}
             />
           </View>
@@ -203,9 +218,9 @@ export default function EditProfileScreen() {
         <View className="mt-2xl flex-row justify-center">
           <Pressable
             onPress={() => router.back()}
-            className="px-lg h-12 items-center justify-center rounded-xl bg-surface-alt border border-border active:scale-95 transition-transform duration-100"
+            className="h-12 items-center justify-center rounded-xl border border-border bg-surface-alt px-lg transition-transform duration-100 active:scale-95"
           >
-            <Text className="font-inter-semibold text-button text-text">Cancel Changes</Text>
+            <Text className="text-button font-inter-semibold text-text">Cancel Changes</Text>
           </Pressable>
         </View>
       </ScrollView>

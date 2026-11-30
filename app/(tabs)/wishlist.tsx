@@ -7,7 +7,11 @@ import { useRouter } from 'expo-router';
 import { Star, CalendarPlus, Sparkles, Trash2, Timer } from 'lucide-react-native';
 import { useSessionStore } from '../../stores/session';
 import { useDataScope } from '../../lib/dataScope';
-import { useWishlistForUser, useRemoveWishlistPlace, type WishlistItem } from '../../lib/queries/useWishlist';
+import {
+  useWishlistForUser,
+  useRemoveWishlistPlace,
+  type WishlistItem,
+} from '../../lib/queries/useWishlist';
 import { PlaceCardSkeleton } from '../../components/ui/Skeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
@@ -31,14 +35,12 @@ export default function WishlistScreen() {
   const userId = useSessionStore((s) => s.session?.user.id);
   const scope = useDataScope();
 
+  const { data: items, isLoading, isError, refetch, isRefetching } = useWishlistForUser(userId);
   const {
-    data: items,
-    isLoading,
-    isError,
-    refetch,
-    isRefetching,
-  } = useWishlistForUser(userId);
-  const { mutate: removePlace, isPending: isRemoving, variables: removingPlaceId } = useRemoveWishlistPlace(userId);
+    mutate: removePlace,
+    isPending: isRemoving,
+    variables: removingPlaceId,
+  } = useRemoveWishlistPlace(userId);
 
   const matchCount = items?.filter((i) => i.both_liked).length ?? 0;
 
@@ -64,7 +66,7 @@ export default function WishlistScreen() {
     // own like stays, but the match glow disappears) — say so up front.
     const matchNote =
       scope.coupleId && item?.both_liked
-        ? ' This will also remove the match from your partner\'s view.'
+        ? " This will also remove the match from your partner's view."
         : '';
     Alert.alert(
       'Remove from wishlist?',
@@ -78,10 +80,11 @@ export default function WishlistScreen() {
             removePlace(placeId, {
               // Optimistic removal rolled back by the hook; tell the user why
               // the place is back.
-              onError: () => Alert.alert('Could not remove', 'Check your connection and try again.'),
+              onError: () =>
+                Alert.alert('Could not remove', 'Check your connection and try again.'),
             }),
         },
-      ]
+      ],
     );
   };
 
@@ -103,8 +106,9 @@ export default function WishlistScreen() {
       {showExpiryNote && (
         <View className="mx-base mb-sm flex-row items-center gap-sm rounded-xl border border-warning/40 bg-warning/10 p-base">
           <Timer size={18} color={tokens.warning} />
-          <Text className="flex-1 font-inter text-caption text-text">
-            Saved spots are kept for <Text className="font-inter-bold">14 days</Text> and then auto-removed. Plan your dates before they expire!
+          <Text className="font-inter flex-1 text-caption text-text">
+            Saved spots are kept for <Text className="font-inter-bold">14 days</Text> and then
+            auto-removed. Plan your dates before they expire!
           </Text>
           <Pressable
             onPress={dismissExpiryNote}
@@ -231,32 +235,35 @@ function WishlistCard({
           <Text className="mb-xs font-inter-semibold text-body-strong text-text" numberOfLines={1}>
             {place.name}
           </Text>
-          <Text className="mb-xs font-sans text-caption text-text-muted capitalize" numberOfLines={1}>
+          <Text
+            className="mb-xs font-sans text-caption capitalize text-text-muted"
+            numberOfLines={1}
+          >
             {place.category.replace(/_/g, ' ')}
             {place.area ? ` · ${place.area}` : ''}
           </Text>
           {place.rating != null ? (
             <View className="mb-xs flex-row items-center gap-xs">
               <Star size={12} color={tokens.warning} fill={tokens.warning} />
-              <Text className="font-inter-medium text-caption text-text">{place.rating.toFixed(1)}</Text>
+              <Text className="font-inter-medium text-caption text-text">
+                {place.rating.toFixed(1)}
+              </Text>
             </View>
           ) : null}
           {item.both_liked ? (
-            <View className="flex-row items-center gap-xxs">
+            <View className="gap-xxs flex-row items-center">
               <Sparkles size={12} color={tokens.warning} />
               <Text className="font-inter-semibold text-caption text-warning">
                 You both liked this
               </Text>
             </View>
           ) : likedDate ? (
-            <Text className="font-sans text-caption text-text-subtle">
-              You liked · {likedDate}
-            </Text>
+            <Text className="font-sans text-caption text-text-subtle">You liked · {likedDate}</Text>
           ) : null}
         </View>
 
         {/* Shortcuts: plan a date + remove */}
-        <View className="justify-center items-center gap-sm px-base pr-md">
+        <View className="items-center justify-center gap-sm px-base pr-md">
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Plan date here"
@@ -264,7 +271,7 @@ function WishlistCard({
               e.stopPropagation();
               router.push(`/(tabs)/calendar/create-item?place_id=${place.id}` as any);
             }}
-            className="h-11 w-11 rounded-full bg-primary-soft items-center justify-center active:scale-90"
+            className="h-11 w-11 items-center justify-center rounded-full bg-primary-soft active:scale-90"
           >
             <CalendarPlus size={18} color={tokens.primary} />
           </Pressable>
@@ -277,7 +284,7 @@ function WishlistCard({
               if (!removing) onRemove(place.id);
             }}
             className={[
-              'h-11 w-11 rounded-full bg-surface-alt border border-border items-center justify-center active:scale-90',
+              'h-11 w-11 items-center justify-center rounded-full border border-border bg-surface-alt active:scale-90',
               removing ? 'opacity-50' : '',
             ].join(' ')}
           >

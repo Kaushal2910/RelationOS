@@ -1,7 +1,6 @@
 import { View, Text, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { format, parseISO } from 'date-fns';
-import { useTheme } from '../../theme/useTheme';
 import type { Memory } from '../../lib/queries/useMemories';
 
 interface NostalgiaCardProps {
@@ -9,30 +8,27 @@ interface NostalgiaCardProps {
 }
 
 export function NostalgiaCard({ memory }: NostalgiaCardProps) {
-  const { tokens } = useTheme();
   const router = useRouter();
   const dateStr = memory.memory_date ? format(parseISO(memory.memory_date), 'MMMM d, yyyy') : '';
 
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/memory/[id]', params: { id: memory.id } } as any)}
-      className="bg-primary-soft rounded-[24px] p-base mb-base flex-row gap-base items-center overflow-hidden border border-primary/10 active:opacity-90"
+      className="mb-base flex-row items-center gap-base overflow-hidden rounded-[24px] border border-primary/10 bg-primary-soft p-base active:opacity-90"
     >
       <View className="flex-1 flex-col justify-center">
-        <Text className="font-inter-semibold text-overline text-primary uppercase tracking-wider">
+        <Text className="font-inter-semibold text-overline uppercase tracking-wider text-primary">
           On This Day
         </Text>
-        <Text className="font-inter-bold text-body text-text mt-2xs" numberOfLines={1}>
+        <Text className="mt-2xs font-inter-bold text-body text-text" numberOfLines={1}>
           {memory.title || memory.place?.name || 'Date Memory'}
         </Text>
         {memory.note ? (
-          <Text className="font-sans text-caption text-text-muted mt-3xs" numberOfLines={2}>
+          <Text className="mt-3xs font-sans text-caption text-text-muted" numberOfLines={2}>
             {memory.note}
           </Text>
         ) : null}
-        <Text className="font-inter text-caption text-primary mt-xs">
-          {dateStr}
-        </Text>
+        <Text className="font-inter mt-xs text-caption text-primary">{dateStr}</Text>
       </View>
     </Pressable>
   );

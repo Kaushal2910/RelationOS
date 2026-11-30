@@ -20,35 +20,28 @@ export function AgendaList({ date, items, onCreateItem, onItemPress }: AgendaLis
   const { tokens } = useTheme();
 
   return (
-    <View className="flex-col gap-base mt-base">
+    <View className="mt-base flex-col gap-base">
       {/* Header */}
-      <View className="flex-row justify-between items-center px-xs">
+      <View className="flex-row items-center justify-between px-xs">
         <View className="flex-col">
-          <Text className="font-inter-semibold text-overline text-primary uppercase tracking-wider">
+          <Text className="font-inter-semibold text-overline uppercase tracking-wider text-primary">
             Agenda
           </Text>
-          <Text className="font-inter-bold text-h3 text-text">
-            {format(date, 'EEEE, MMMM d')}
-          </Text>
+          <Text className="font-inter-bold text-h3 text-text">{format(date, 'EEEE, MMMM d')}</Text>
         </View>
-        <Button
-          label="Add Plan"
-          onPress={onCreateItem}
-          variant="ghost"
-          fullWidth={false}
-        />
+        <Button label="Add Plan" onPress={onCreateItem} variant="ghost" fullWidth={false} />
       </View>
 
       {/* Items list */}
       <View className="flex-col gap-md">
         {items.length > 0 ? (
-          items.map(item => (
+          items.map((item) => (
             <Pressable
               key={item.id}
               onPress={() => onItemPress(item)}
-              className="bg-surface rounded-card p-base flex-row gap-base items-center active:opacity-90 border border-border shadow-e1"
+              className="flex-row items-center gap-base rounded-card border border-border bg-surface p-base shadow-e1 active:opacity-90"
             >
-              <View className="w-20 h-20 rounded-xl overflow-hidden flex-shrink-0 bg-surface-alt">
+              <View className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-xl bg-surface-alt">
                 {item.place?.cover_url ? (
                   <Image
                     source={{ uri: item.place.cover_url }}
@@ -56,14 +49,17 @@ export function AgendaList({ date, items, onCreateItem, onItemPress }: AgendaLis
                     contentFit="cover"
                   />
                 ) : (
-                  <View className="w-full h-full bg-surface-alt items-center justify-center">
+                  <View className="h-full w-full items-center justify-center bg-surface-alt">
                     <Calendar color={tokens.textSubtle} size={24} />
                   </View>
                 )}
               </View>
-              <View className="flex-1 flex-col justify-between h-20">
-                <View className="flex-row justify-between items-start gap-xs">
-                  <Text className="font-inter-semibold text-body-strong leading-tight text-text flex-1" numberOfLines={1}>
+              <View className="h-20 flex-1 flex-col justify-between">
+                <View className="flex-row items-start justify-between gap-xs">
+                  <Text
+                    className="flex-1 font-inter-semibold text-body-strong leading-tight text-text"
+                    numberOfLines={1}
+                  >
                     {item.title}
                   </Text>
                   <View className="flex-row items-center gap-xs">
@@ -73,27 +69,35 @@ export function AgendaList({ date, items, onCreateItem, onItemPress }: AgendaLis
                         // Route directly to edit-item instead of place detail
                         onItemPress(item);
                       }}
-                      className="px-2 py-1 rounded bg-surface-alt border border-border"
+                      className="rounded border border-border bg-surface-alt px-2 py-1"
                     >
-                      <Text className="text-[10px] font-inter-semibold text-text-muted">Edit</Text>
+                      <Text className="font-inter-semibold text-[10px] text-text-muted">Edit</Text>
                     </Pressable>
-                    <View className={`px-2 py-0.5 rounded-full ${
-                      item.status === 'planned' ? 'bg-primary-soft' :
-                      item.status === 'done' ? 'bg-secondary-soft' :
-                      'bg-surface-alt'
-                    }`}>
-                      <Text className={`text-[10px] font-inter-semibold uppercase tracking-wider ${
-                        item.status === 'planned' ? 'text-primary' :
-                        item.status === 'done' ? 'text-secondary' :
-                        'text-text-muted'
-                      }`}>
+                    <View
+                      className={`rounded-full px-2 py-0.5 ${
+                        item.status === 'planned'
+                          ? 'bg-primary-soft'
+                          : item.status === 'done'
+                            ? 'bg-secondary-soft'
+                            : 'bg-surface-alt'
+                      }`}
+                    >
+                      <Text
+                        className={`font-inter-semibold text-[10px] uppercase tracking-wider ${
+                          item.status === 'planned'
+                            ? 'text-primary'
+                            : item.status === 'done'
+                              ? 'text-secondary'
+                              : 'text-text-muted'
+                        }`}
+                      >
                         {item.status}
                       </Text>
                     </View>
                   </View>
                 </View>
 
-                <View className="flex-row items-center gap-xs mt-1">
+                <View className="mt-1 flex-row items-center gap-xs">
                   <Clock size={14} color={tokens.textMuted} />
                   <Text className="font-inter text-caption text-text-muted">
                     {format(parseISO(item.starts_at), 'h:mm a')}
@@ -113,13 +117,13 @@ export function AgendaList({ date, items, onCreateItem, onItemPress }: AgendaLis
         ) : (
           <Pressable
             onPress={onCreateItem}
-            className="bg-surface-alt border-2 border-dashed border-border rounded-card p-lg flex-col items-center justify-center gap-sm py-8 active:opacity-90"
+            className="flex-col items-center justify-center gap-sm rounded-card border-2 border-dashed border-border bg-surface-alt p-lg py-8 active:opacity-90"
           >
-            <View className="w-10 h-10 rounded-full bg-primary-soft items-center justify-center">
+            <View className="h-10 w-10 items-center justify-center rounded-full bg-primary-soft">
               <Plus size={20} color={tokens.primary} />
             </View>
-            <Text className="font-inter-semibold text-text mt-sm">No plans scheduled</Text>
-            <Text className="font-inter text-caption text-text-muted text-center px-lg">
+            <Text className="mt-sm font-inter-semibold text-text">No plans scheduled</Text>
+            <Text className="font-inter px-lg text-center text-caption text-text-muted">
               Tap here or use the buttons below to create a date plan.
             </Text>
           </Pressable>

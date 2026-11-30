@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Sparkles } from 'lucide-react-native';
@@ -21,8 +21,9 @@ export function PairSummaryOverlay() {
   const commonCount = usePairSummaryStore((s) => s.commonCount);
   const dismiss = usePairSummaryStore((s) => s.dismiss);
 
-  const scale = useRef(new Animated.Value(0.9)).current;
-  const opacity = useRef(new Animated.Value(0)).current;
+  // Lazy state init: created exactly once, and safe to read during render.
+  const [scale] = useState(() => new Animated.Value(0.9));
+  const [opacity] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (!visible) return;
@@ -39,7 +40,7 @@ export function PairSummaryOverlay() {
 
   const close = () => {
     Animated.timing(opacity, { toValue: 0, duration: 150, useNativeDriver: true }).start(() =>
-      dismiss()
+      dismiss(),
     );
   };
 

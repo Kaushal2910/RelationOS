@@ -17,13 +17,15 @@ const schema = z
     confirm: z.string().min(1, 'Confirm your password'),
   })
   .refine((v) => v.password === v.confirm, {
-    message: 'Passwords don\'t match',
+    message: "Passwords don't match",
     path: ['confirm'],
   });
 type FormValues = z.infer<typeof schema>;
 
 /** Extract access/refresh tokens from a Supabase recovery deep link. */
-function parseRecoveryTokens(url: string | null): { access_token: string; refresh_token: string } | null {
+function parseRecoveryTokens(
+  url: string | null,
+): { access_token: string; refresh_token: string } | null {
   if (!url) return null;
   const hash = url.split('#')[1] ?? '';
   if (!hash.includes('type=recovery')) return null;
@@ -33,7 +35,7 @@ function parseRecoveryTokens(url: string | null): { access_token: string; refres
       return idx === -1
         ? [pair, '']
         : [pair.slice(0, idx), decodeURIComponent(pair.slice(idx + 1))];
-    })
+    }),
   );
   const access_token = params.get('access_token');
   const refresh_token = params.get('refresh_token');
@@ -56,7 +58,11 @@ export default function ResetPasswordScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
 
-  const { control, handleSubmit, formState: { errors } } = useForm<FormValues>({
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { password: '', confirm: '' },
   });
@@ -103,23 +109,32 @@ export default function ResetPasswordScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
-        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, paddingTop: insets.top + 24 }}
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: 'center',
+          padding: 24,
+          paddingTop: insets.top + 24,
+        }}
         keyboardShouldPersistTaps="handled"
       >
         {done ? (
           <View className="items-center">
-            <Text className="mb-xs font-display text-h1 text-text text-center">Password updated</Text>
-            <Text className="mb-lg font-sans text-body text-text-muted text-center">
+            <Text className="mb-xs text-center font-display text-h1 text-text">
+              Password updated
+            </Text>
+            <Text className="mb-lg text-center font-sans text-body text-text-muted">
               You can now sign in with your new password.
             </Text>
             <Button label="Go to Sign in" onPress={() => router.replace('/(auth)/sign-in')} />
           </View>
         ) : checking ? (
-          <Text className="font-sans text-body text-text-muted text-center">Checking your link…</Text>
+          <Text className="text-center font-sans text-body text-text-muted">
+            Checking your link…
+          </Text>
         ) : !ready ? (
           <View className="items-center">
-            <Text className="mb-xs font-display text-h1 text-text text-center">Link not valid</Text>
-            <Text className="mb-lg font-sans text-body text-text-muted text-center">
+            <Text className="mb-xs text-center font-display text-h1 text-text">Link not valid</Text>
+            <Text className="mb-lg text-center font-sans text-body text-text-muted">
               Open the reset link from your email on this device to choose a new password.
             </Text>
             <Button label="Back to Sign in" onPress={() => router.replace('/(auth)/sign-in')} />
@@ -128,7 +143,7 @@ export default function ResetPasswordScreen() {
           <>
             <Text className="mb-xs font-display text-h1 text-text">Choose a new password</Text>
             <Text className="mb-lg font-sans text-body text-text-muted">
-              Pick a strong password you'll remember.
+              Pick a strong password you&apos;ll remember.
             </Text>
 
             <Controller

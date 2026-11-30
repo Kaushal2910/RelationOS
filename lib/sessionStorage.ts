@@ -32,19 +32,6 @@ const MAX_CHUNK_BYTES = 1800;
 const META_SUFFIX = '.meta';
 const CHUNK_SUFFIX = '.chunk';
 
-/** Conservative UTF-8 byte length (surrogate pairs = 4 bytes across 2 units). */
-function byteLength(s: string): number {
-  let bytes = 0;
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    if (c < 0x80) bytes += 1;
-    else if (c < 0x800) bytes += 2;
-    else if (c >= 0xd800 && c <= 0xdfff) bytes += 2; // half of a 4-byte pair
-    else bytes += 3;
-  }
-  return bytes;
-}
-
 /** Split a string into code-unit slices whose UTF-8 byte size stays ≤ MAX. */
 function chunkByBytes(value: string): string[] {
   const chunks: string[] = [];

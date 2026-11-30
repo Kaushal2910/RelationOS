@@ -1,0 +1,26 @@
+# Dependencies and build output
+node_modules
+.expo
+dist
+web-build
+coverage
+
+# Generated native folders (`expo prebuild`)
+android
+ios
+
+# Generated lockfile — Prettier churn here only creates merge conflicts
+package-lock.json
+
+# Local Supabase CLI state
+supabase/.temp
+
+# Binary assets: icons, splash, seed photography (nothing to reflow)
+assets
+
+# Seed data + skills snapshot — data, not application source
+data_feeding
+
+# Release configuration is out of scope for PR 0.2's formatting pass
+app.config.ts
+eas.json

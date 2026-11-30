@@ -10,7 +10,7 @@ interface TextFieldProps extends Omit<TextInputProps, 'placeholderTextColor'> {
 /** Labeled text input with inline error (UI_UX_Brief §11). Token classes only. */
 export const TextField = forwardRef<TextInput, TextFieldProps>(function TextField(
   { label, error, ...inputProps },
-  ref
+  ref,
 ) {
   const { tokens } = useTheme();
   const hasError = !!error;

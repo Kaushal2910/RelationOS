@@ -51,7 +51,7 @@ jest.mock('../lib/supabase', () => {
         resend: jest.fn(),
         resetPasswordForEmail: jest.fn(),
         getSession: jest.fn(() =>
-          Promise.resolve({ data: { session: { user: { id: 'u1' } } }, error: null })
+          Promise.resolve({ data: { session: { user: { id: 'u1' } } }, error: null }),
         ),
       },
       rpc: jest.fn(),
@@ -86,15 +86,13 @@ jest.mock('../stores/pairSummary', () => {
   };
 });
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { __clearMatch } = require('../stores/discovery') as { __clearMatch: jest.Mock };
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { __dismiss } = require('../stores/pairSummary') as { __dismiss: jest.Mock };
+// Test-only handles exposed by the jest.mock() factories above.
+const { __clearMatch } = jest.requireMock('../stores/discovery') as { __clearMatch: jest.Mock };
+const { __dismiss } = jest.requireMock('../stores/pairSummary') as { __dismiss: jest.Mock };
 
 const auth = supabase.auth as jest.Mocked<typeof supabase.auth>;
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { __setTableData } = require('../lib/supabase') as {
+const { __setTableData } = jest.requireMock('../lib/supabase') as {
   __setTableData: (table: string, data: unknown) => void;
 };
 
@@ -146,7 +144,10 @@ describe('signInWithEmail', () => {
   it('passes email + password through', async () => {
     (auth.signInWithPassword as jest.Mock).mockResolvedValue({ data: {}, error: null });
     await signInWithEmail('a@b.com', 'password1');
-    expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: 'a@b.com', password: 'password1' });
+    expect(auth.signInWithPassword).toHaveBeenCalledWith({
+      email: 'a@b.com',
+      password: 'password1',
+    });
   });
 
   it('throws on invalid credentials', async () => {

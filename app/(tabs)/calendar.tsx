@@ -15,17 +15,15 @@ import { format, startOfMonth, endOfMonth, addMonths, isSameDay, parseISO } from
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import type { DataScope } from '../../lib/dataScope';
+import { scopeKey } from '../../lib/scope';
 
 function useMemoriesMonth(scope: DataScope, monthStart: string, monthEnd: string) {
-  const scopeKey = scope.coupleId ?? scope.userId ?? 'anonymous';
   return useQuery({
-    queryKey: ['memories', scopeKey, 'month', monthStart, monthEnd],
+    queryKey: ['memories', scopeKey(scope), 'month', monthStart, monthEnd],
     queryFn: async () => {
       const { data, error } = await applyScope(
-        supabase
-          .from('memories')
-          .select('*, place:places(*), media:memory_media(*)'),
-        scope
+        supabase.from('memories').select('*, place:places(*), media:memory_media(*)'),
+        scope,
       )
         .gte('memory_date', monthStart)
         .lte('memory_date', monthEnd)
@@ -61,43 +59,46 @@ export default function CalendarScreen() {
   const { data: calendarItems, isLoading: isLoadingCalendar } = useCalendarMonth(
     scope,
     format(monthStart, 'yyyy-MM-dd'),
-    format(monthEnd, 'yyyy-MM-dd')
+    format(monthEnd, 'yyyy-MM-dd'),
   );
 
   // Memories for selected date
   const { data: memories, isLoading: isLoadingMemories } = useMemoriesByDate(
     scope,
-    format(selectedDate, 'yyyy-MM-dd')
+    format(selectedDate, 'yyyy-MM-dd'),
   );
 
   // Memories for the whole month to show dots on calendar
   const { data: monthMemories } = useMemoriesMonth(
     scope,
     format(monthStart, 'yyyy-MM-dd'),
-    format(monthEnd, 'yyyy-MM-dd')
+    format(monthEnd, 'yyyy-MM-dd'),
   );
 
-  // Nostalgia memory (random from "on this day")
+  // Nostalgia memory: one "on this day" memory, rotated deterministically by
+  // the selected day. A Math.random() pick is impure during render and would
+  // change on every re-render; this stays stable and still cycles over days.
   const nostalgiaMemory = useMemo<Memory | null>(() => {
     if (!memories || memories.length === 0) return null;
-    return memories[Math.floor(Math.random() * memories.length)];
-  }, [memories]);
+    const dayIndex = Math.floor(selectedDate.getTime() / 86_400_000);
+    return memories[dayIndex % memories.length];
+  }, [memories, selectedDate]);
 
   // Calendar items for selected date
   const selectedDateItems = useMemo<CalendarItem[]>(() => {
     if (!calendarItems) return [];
     return calendarItems.filter((item: CalendarItem) =>
-      isSameDay(parseISO(item.starts_at), selectedDate)
+      isSameDay(parseISO(item.starts_at), selectedDate),
     );
   }, [calendarItems, selectedDate]);
 
   // Month navigation
   const goToPreviousMonth = useCallback(() => {
-    setCurrentMonth(prev => addMonths(prev, -1));
+    setCurrentMonth((prev) => addMonths(prev, -1));
   }, []);
 
   const goToNextMonth = useCallback(() => {
-    setCurrentMonth(prev => addMonths(prev, 1));
+    setCurrentMonth((prev) => addMonths(prev, 1));
   }, []);
 
   // Date selection handler
@@ -123,15 +124,17 @@ export default function CalendarScreen() {
   return (
     <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
       {/* Header */}
-      <View className="px-base pb-sm pt-sm flex-row items-center justify-between z-50">
+      <View className="z-50 flex-row items-center justify-between px-base pb-sm pt-sm">
         <Text className="font-inter-bold text-h1 text-text">Calendar</Text>
         <Pressable
-          onPress={() => router.push(`/(tabs)/memory/log?date=${format(selectedDate, 'yyyy-MM-dd')}` as any)}
+          onPress={() =>
+            router.push(`/(tabs)/memory/log?date=${format(selectedDate, 'yyyy-MM-dd')}` as any)
+          }
           accessibilityRole="button"
           accessibilityLabel="Log Memory"
-          className="h-10 px-base rounded-full bg-surface-alt border border-border flex-row items-center justify-center active:opacity-90 shadow-e1"
+          className="h-10 flex-row items-center justify-center rounded-full border border-border bg-surface-alt px-base shadow-e1 active:opacity-90"
         >
-          <Text className="text-[14px] mr-xs">📸</Text>
+          <Text className="mr-xs text-[14px]">📸</Text>
           <Text className="font-inter-semibold text-caption text-text">Log Memory</Text>
         </Pressable>
       </View>
@@ -144,7 +147,7 @@ export default function CalendarScreen() {
       )}
 
       {/* Calendar Grid (Always on top) */}
-      <View className="px-base mb-base">
+      <View className="mb-base px-base">
         <CalendarGrid
           month={currentMonth}
           selectedDate={selectedDate}
@@ -164,7 +167,7 @@ export default function CalendarScreen() {
       >
         {/* Nostalgia Card */}
         {nostalgiaMemory && (
-          <View className="px-base mb-base">
+          <View className="mb-base px-base">
             <NostalgiaCard memory={nostalgiaMemory} />
           </View>
         )}
@@ -187,4 +190,3 @@ export default function CalendarScreen() {
     </View>
   );
 }
-  

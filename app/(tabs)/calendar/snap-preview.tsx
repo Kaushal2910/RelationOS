@@ -1,5 +1,5 @@
-import { useState, useRef } from 'react';
-import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, Animated } from 'react-native';
+import { useState } from 'react';
+import { View, Text, Pressable, ScrollView, Alert, Animated } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -11,7 +11,7 @@ import { resizeIfNeeded } from '../../../lib/imageResize';
 import { useSessionStore } from '../../../stores/session';
 import { useProfile } from '../../../lib/queries/useProfile';
 import { useTheme } from '../../../theme/useTheme';
-import { Sparkles, Eye, Repeat, Check } from 'lucide-react-native';
+import { Eye, Repeat, Check } from 'lucide-react-native';
 
 export default function SnapPreviewScreen() {
   const insets = useSafeAreaInsets();
@@ -28,8 +28,9 @@ export default function SnapPreviewScreen() {
   const [caption, setCaption] = useState('');
   const [viewMode, setViewMode] = useState<'once' | 'twice'>('once');
   const [showSuccess, setShowSuccess] = useState(false);
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const scaleAnim = useRef(new Animated.Value(0.5)).current;
+  // Lazy state init: created once, safe to read during render.
+  const [fadeAnim] = useState(() => new Animated.Value(0));
+  const [scaleAnim] = useState(() => new Animated.Value(0.5));
 
   const handleSend = async () => {
     if (!uri || !userId || !coupleId) {
@@ -87,13 +88,16 @@ export default function SnapPreviewScreen() {
         onError: (err) => {
           Alert.alert('Failed to send snap', err.message);
         },
-      }
+      },
     );
   };
 
   if (!uri) {
     return (
-      <View className="flex-1 items-center justify-center p-base bg-bg" style={{ paddingTop: insets.top }}>
+      <View
+        className="flex-1 items-center justify-center bg-bg p-base"
+        style={{ paddingTop: insets.top }}
+      >
         <Text className="font-inter-bold text-h2 text-text">No Image Captured</Text>
         <View className="mt-base w-full">
           <Button label="Go Back" onPress={() => router.back()} />
@@ -105,7 +109,7 @@ export default function SnapPreviewScreen() {
   return (
     <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
       {/* Header */}
-      <View className="px-base pb-sm pt-sm border-b border-border flex-row justify-between items-center">
+      <View className="flex-row items-center justify-between border-b border-border px-base pb-sm pt-sm">
         <Text className="font-inter-bold text-h2 text-text">Daily Snap 📸</Text>
         <Pressable onPress={() => router.back()} accessibilityRole="button">
           <Text className="font-inter text-body text-primary">Retake</Text>
@@ -118,10 +122,10 @@ export default function SnapPreviewScreen() {
         keyboardShouldPersistTaps="handled"
       >
         {/* Preview Frame */}
-        <View className="w-full aspect-[4/5] rounded-2xl overflow-hidden bg-surface-alt border border-border shadow-sm mb-base relative">
+        <View className="relative mb-base aspect-[4/5] w-full overflow-hidden rounded-2xl border border-border bg-surface-alt shadow-sm">
           <Image source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
-          <View className="absolute bottom-base left-base right-base bg-black/60 p-sm rounded-xl">
-            <Text className="text-white text-center font-inter italic">
+          <View className="absolute bottom-base left-base right-base rounded-xl bg-black/60 p-sm">
+            <Text className="font-inter text-center italic text-white">
               {caption.trim() ? `"${caption}"` : 'Send a romantic moment...'}
             </Text>
           </View>
@@ -137,16 +141,18 @@ export default function SnapPreviewScreen() {
 
         {/* View Mode Choice */}
         <Text className="mb-xs font-inter-medium text-label text-text-muted">Viewing Limit</Text>
-        <View className="flex-row gap-base mb-base">
+        <View className="mb-base flex-row gap-base">
           <Pressable
             onPress={() => setViewMode('once')}
             className={[
-              'flex-1 min-h-[52px] rounded-xl border flex-row items-center justify-center gap-sm px-base',
+              'min-h-[52px] flex-1 flex-row items-center justify-center gap-sm rounded-xl border px-base',
               viewMode === 'once' ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
             ].join(' ')}
           >
             <Eye size={18} color={viewMode === 'once' ? tokens.primary : tokens.textMuted} />
-            <Text className={`font-inter-semibold text-caption ${viewMode === 'once' ? 'text-primary' : 'text-text-muted'}`}>
+            <Text
+              className={`font-inter-semibold text-caption ${viewMode === 'once' ? 'text-primary' : 'text-text-muted'}`}
+            >
               View Once
             </Text>
           </Pressable>
@@ -154,40 +160,38 @@ export default function SnapPreviewScreen() {
           <Pressable
             onPress={() => setViewMode('twice')}
             className={[
-              'flex-1 min-h-[52px] rounded-xl border flex-row items-center justify-center gap-sm px-base',
+              'min-h-[52px] flex-1 flex-row items-center justify-center gap-sm rounded-xl border px-base',
               viewMode === 'twice' ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
             ].join(' ')}
           >
             <Repeat size={18} color={viewMode === 'twice' ? tokens.primary : tokens.textMuted} />
-            <Text className={`font-inter-semibold text-caption ${viewMode === 'twice' ? 'text-primary' : 'text-text-muted'}`}>
+            <Text
+              className={`font-inter-semibold text-caption ${viewMode === 'twice' ? 'text-primary' : 'text-text-muted'}`}
+            >
               View Twice
             </Text>
           </Pressable>
         </View>
 
         <View className="mt-base">
-          <Button
-            label="Send Snap"
-            onPress={handleSend}
-            loading={isPending}
-          />
+          <Button label="Send Snap" onPress={handleSend} loading={isPending} />
         </View>
       </ScrollView>
 
       {showSuccess && (
         <Animated.View
           style={{ opacity: fadeAnim }}
-          className="absolute inset-0 bg-black/80 items-center justify-center z-50 p-base"
+          className="absolute inset-0 z-50 items-center justify-center bg-black/80 p-base"
         >
           <Animated.View
             style={{ transform: [{ scale: scaleAnim }] }}
-            className="bg-surface p-xl rounded-2xl items-center justify-center border border-border shadow-lg"
+            className="items-center justify-center rounded-2xl border border-border bg-surface p-xl shadow-lg"
           >
-            <View className="h-16 w-16 bg-primary-soft rounded-full items-center justify-center mb-base">
+            <View className="mb-base h-16 w-16 items-center justify-center rounded-full bg-primary-soft">
               <Check size={32} color={tokens.primary} strokeWidth={3} />
             </View>
-            <Text className="font-inter-bold text-h2 text-text text-center">Snap Sent!</Text>
-            <Text className="font-inter text-body text-text-muted text-center mt-xs">
+            <Text className="text-center font-inter-bold text-h2 text-text">Snap Sent!</Text>
+            <Text className="font-inter mt-xs text-center text-body text-text-muted">
               Your partner can now view it
             </Text>
           </Animated.View>

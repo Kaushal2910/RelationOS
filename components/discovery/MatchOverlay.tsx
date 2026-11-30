@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Heart } from 'lucide-react-native';
@@ -7,7 +7,6 @@ import * as Haptics from 'expo-haptics';
 import { Button } from '../ui/Button';
 import { useTheme } from '../../theme/useTheme';
 import { useDiscoveryStore } from '../../stores/discovery';
-import type { Place } from '../../types/place';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 
@@ -26,14 +25,16 @@ export function MatchOverlay() {
   const pendingMatch = useDiscoveryStore((s) => s.pendingMatch);
   const clearMatch = useDiscoveryStore((s) => s.clearMatch);
 
-  // Entrance animation
-  const scale = useRef(new Animated.Value(0.9)).current;
-  const opacity = useRef(new Animated.Value(0)).current;
+  // Animated values are created once via lazy state init: they must never be
+  // re-created during render, but they are read during render (styles), which is
+  // why they are state and not refs.
+  const [scale] = useState(() => new Animated.Value(0.9));
+  const [opacity] = useState(() => new Animated.Value(0));
 
   // Floating heart animations (3 staggered loops)
-  const heart1Y = useRef(new Animated.Value(0)).current;
-  const heart2Y = useRef(new Animated.Value(0)).current;
-  const heart3Y = useRef(new Animated.Value(0)).current;
+  const [heart1Y] = useState(() => new Animated.Value(0));
+  const [heart2Y] = useState(() => new Animated.Value(0));
+  const [heart3Y] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (!pendingMatch) return;
@@ -53,19 +54,19 @@ export function MatchOverlay() {
         Animated.sequence([
           Animated.timing(val, { toValue: -20, duration: 1500, useNativeDriver: true }),
           Animated.timing(val, { toValue: 0, duration: 1500, useNativeDriver: true }),
-        ])
+        ]),
       );
 
-    const loops = [
-      makeLoop(heart1Y),
-      Animated.delay(500).start === undefined ? undefined : makeLoop(heart2Y), // stagger
-      makeLoop(heart3Y),
-    ];
+    const loops = [makeLoop(heart1Y), makeLoop(heart2Y), makeLoop(heart3Y)];
 
-    const cleanup = () => {
-      loops.forEach((l) => l?.stop?.());
+    // Stagger the three decorative loops by 500ms so the hearts drift out of
+    // phase instead of bobbing in lockstep.
+    const staggerTimers = loops.map((loop, i) => setTimeout(() => loop.start(), i * 500));
+
+    return () => {
+      staggerTimers.forEach(clearTimeout);
+      loops.forEach((loop) => loop.stop());
     };
-    return cleanup;
   }, [pendingMatch, scale, opacity, heart1Y, heart2Y, heart3Y]);
 
   if (!pendingMatch) return null;
@@ -85,26 +86,33 @@ export function MatchOverlay() {
     <View style={StyleSheet.absoluteFill} className="z-50 items-center justify-center">
       {/* Scrim */}
       <Pressable onPress={onKeepSwiping} style={StyleSheet.absoluteFill}>
-        <View
-          style={[StyleSheet.absoluteFill, { backgroundColor: tokens.overlay }]}
-        />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: tokens.overlay }]} />
       </Pressable>
 
       {/* Floating hearts (decoration) */}
       <Animated.View
-        style={[styles.floatingHeart, { top: '15%', left: '10%', transform: [{ translateY: heart1Y }] }]}
+        style={[
+          styles.floatingHeart,
+          { top: '15%', left: '10%', transform: [{ translateY: heart1Y }] },
+        ]}
         pointerEvents="none"
       >
         <Heart size={28} color={tokens.primary} fill={tokens.primary} opacity={0.3} />
       </Animated.View>
       <Animated.View
-        style={[styles.floatingHeart, { top: '60%', right: '15%', transform: [{ translateY: heart2Y }] }]}
+        style={[
+          styles.floatingHeart,
+          { top: '60%', right: '15%', transform: [{ translateY: heart2Y }] },
+        ]}
         pointerEvents="none"
       >
         <Heart size={22} color={tokens.primary} fill={tokens.primary} opacity={0.2} />
       </Animated.View>
       <Animated.View
-        style={[styles.floatingHeart, { bottom: '20%', left: '20%', transform: [{ translateY: heart3Y }] }]}
+        style={[
+          styles.floatingHeart,
+          { bottom: '20%', left: '20%', transform: [{ translateY: heart3Y }] },
+        ]}
         pointerEvents="none"
       >
         <Heart size={18} color={tokens.primary} fill={tokens.primary} opacity={0.25} />
@@ -138,12 +146,10 @@ export function MatchOverlay() {
             className="mb-sm font-display text-display text-primary"
             style={{ fontFamily: 'Fraunces_700Bold' }}
           >
-            It's a Match! 💞
+            It&apos;s a Match! 💞
           </Text>
-          <Text className="mb-xs font-inter-semibold text-h3 text-text">
-            {place.name}
-          </Text>
-          <Text className="mb-lg font-sans text-body text-text-muted capitalize">
+          <Text className="mb-xs font-inter-semibold text-h3 text-text">{place.name}</Text>
+          <Text className="mb-lg font-sans text-body capitalize text-text-muted">
             {place.category.replace(/_/g, ' ')}
           </Text>
 

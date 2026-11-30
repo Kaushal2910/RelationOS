@@ -14,6 +14,10 @@
  * the reporting chain itself must load the REAL modules.
  */
 
+import { supabase } from '../lib/supabase';
+import { logger } from '../lib/logger';
+
+// jest.mock() calls are hoisted above the imports by babel-plugin-jest-hoist.
 jest.mock('expo-constants', () => ({
   __esModule: true,
   default: {
@@ -37,9 +41,6 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
     removeItem: jest.fn(),
   },
 }));
-
-import { supabase } from '../lib/supabase';
-import { logger } from '../lib/logger';
 
 describe('reporting import cycle', () => {
   it('evaluates in app boot order (supabase before logger) without throwing', () => {

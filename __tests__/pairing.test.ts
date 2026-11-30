@@ -11,15 +11,13 @@ import {
   skipPairing,
   pairingErrorMessage,
 } from '../lib/pairing';
-import { supabase } from '../lib/supabase';
 
 jest.mock('../lib/supabase', () => {
   // Query builder: every method returns the builder itself, and the builder is
   // a thenable that resolves the NEXT queued result — mimics supabase-js chains
   // like .insert(x).select('id').single() and direct awaits like insert(x).
   let queue: unknown[] = [];
-  const consume = () =>
-    queue.length > 0 ? queue.shift() : { data: null, error: null };
+  const consume = () => (queue.length > 0 ? queue.shift() : { data: null, error: null });
 
   const insert = jest.fn();
   const update = jest.fn();
@@ -58,8 +56,8 @@ jest.mock('../lib/supabase', () => {
   };
 });
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { __from, __insert, __update, __rpc, __setQueue } = require('../lib/supabase') as {
+// Test-only handles exposed by the jest.mock() factory above.
+const { __from, __insert, __update, __rpc, __setQueue } = jest.requireMock('../lib/supabase') as {
   __from: jest.Mock;
   __insert: jest.Mock;
   __update: jest.Mock;
@@ -93,14 +91,17 @@ describe('generateInviteCode', () => {
     expect(__insert).toHaveBeenNthCalledWith(1, { user_a_id: 'user-1' });
     expect(__insert).toHaveBeenNthCalledWith(
       2,
-      expect.objectContaining({ couple_id: 'couple-1', created_by: 'user-1' })
+      expect.objectContaining({ couple_id: 'couple-1', created_by: 'user-1' }),
     );
   });
 
   it('retries once on a code collision then succeeds', async () => {
     __setQueue([
       { data: { id: 'couple-1' }, error: null },
-      { data: null, error: { message: 'duplicate key value violates unique constraint "invite_codes_pkey"' } },
+      {
+        data: null,
+        error: { message: 'duplicate key value violates unique constraint "invite_codes_pkey"' },
+      },
       { data: {}, error: null },
     ]);
 
@@ -141,7 +142,7 @@ describe('skipPairing', () => {
     await skipPairing('user-1');
     expect(__from).toHaveBeenCalledWith('profiles');
     expect(__update).toHaveBeenCalledWith(
-      expect.objectContaining({ pairing_skipped_at: expect.any(String) })
+      expect.objectContaining({ pairing_skipped_at: expect.any(String) }),
     );
   });
 });

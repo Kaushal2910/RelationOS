@@ -29,7 +29,8 @@ import type { MemoryMediaRow } from '../../../lib/database.types';
 const schema = z.object({
   title: z.string().min(1, 'Title is required'),
   note: z.string().min(1, 'Journal note is required'),
-  memory_date: z.string()
+  memory_date: z
+    .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD format')
     .refine((val) => {
       const parsed = new Date(val);
@@ -37,9 +38,7 @@ const schema = z.object({
       // Extract components to avoid timezone offsets causing false invalid dates
       const [year, month, day] = val.split('-').map(Number);
       return (
-        parsed.getFullYear() === year &&
-        parsed.getMonth() + 1 === month &&
-        parsed.getDate() === day
+        parsed.getFullYear() === year && parsed.getMonth() + 1 === month && parsed.getDate() === day
       );
     }, 'Invalid calendar date')
     .refine((val) => {
@@ -56,7 +55,12 @@ type FormValues = z.infer<typeof schema>;
 export default function LogMemoryScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const params = useLocalSearchParams<{ date?: string; place_id?: string; title?: string; memory_id?: string }>();
+  const params = useLocalSearchParams<{
+    date?: string;
+    place_id?: string;
+    title?: string;
+    memory_id?: string;
+  }>();
   const userId = useSessionStore((s) => s.session?.user.id);
   const scope = useDataScope();
   const queryClient = useQueryClient();
@@ -64,7 +68,9 @@ export default function LogMemoryScreen() {
   // Edit mode: a memory_id param loads the existing memory into the form.
   const memoryId = params.memory_id;
   const isEdit = !!memoryId;
-  const { data: existing, isLoading: loadingExisting } = useMemoryById(isEdit ? memoryId : undefined);
+  const { data: existing, isLoading: loadingExisting } = useMemoryById(
+    isEdit ? memoryId : undefined,
+  );
 
   const { data: wishlist } = useWishlistForUser(userId);
   const { mutate: createMemory, isPending: isSavingMemory } = useCreateMemory(scope);
@@ -77,7 +83,12 @@ export default function LogMemoryScreen() {
   const [existingSigned, setExistingSigned] = useState<Map<string, string>>(new Map());
   const existingMedia: MemoryMediaRow[] = existing?.media ?? [];
 
-  const { control, handleSubmit, setValue, formState: { errors } } = useForm<FormValues>({
+  const {
+    control,
+    handleSubmit,
+    setValue,
+    formState: { errors },
+  } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       title: params.title || '',
@@ -112,21 +123,21 @@ export default function LogMemoryScreen() {
     if (!result.canceled && result.assets) {
       // Downscale each picked photo to <=1600px before upload (10-15x smaller
       // storage/egress) — best-effort, never blocks the flow.
-      const resized = await Promise.all(
-        result.assets.map((asset) => resizeIfNeeded(asset.uri))
-      );
-      setImages(prev => [...prev, ...resized].slice(0, 9));
+      const resized = await Promise.all(result.assets.map((asset) => resizeIfNeeded(asset.uri)));
+      setImages((prev) => [...prev, ...resized].slice(0, 9));
     }
   };
 
   const removeImage = (index: number) => {
-    setImages(prev => prev.filter((_, i) => i !== index));
+    setImages((prev) => prev.filter((_, i) => i !== index));
   };
 
   const uploadNewImages = async (memoryRowId: string, startPos: number, ownerId: string) => {
     for (let i = 0; i < images.length; i++) {
       const uri = images[i];
-      const name = uri.split('/').pop() || `photo_${Date.now()}_${i}.jpg`;
+      // No Date.now() here: the loop index makes the fallback name unique, and
+      // an impure call would make this render-phase code non-idempotent.
+      const name = uri.split('/').pop() || `photo_${startPos + i}.jpg`;
       const path = await uploadMemoryPhoto(ownerId, memoryRowId, {
         uri,
         name,
@@ -176,7 +187,7 @@ export default function LogMemoryScreen() {
             {
               onSuccess: () => resolve(),
               onError: (err) => reject(err),
-            }
+            },
           );
         });
         // 2. Append newly picked photos.
@@ -202,7 +213,7 @@ export default function LogMemoryScreen() {
           {
             onSuccess: (data) => resolve(data),
             onError: (err) => reject(err),
-          }
+          },
         );
       });
 
@@ -219,9 +230,15 @@ export default function LogMemoryScreen() {
   return (
     <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
       {/* Header */}
-      <View className="px-base pb-sm pt-sm border-b border-border flex-row justify-between items-center">
-        <Text className="font-inter-bold text-h2 text-text">{isEdit ? 'Edit Memory' : 'Log Memory'}</Text>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Cancel">
+      <View className="flex-row items-center justify-between border-b border-border px-base pb-sm pt-sm">
+        <Text className="font-inter-bold text-h2 text-text">
+          {isEdit ? 'Edit Memory' : 'Log Memory'}
+        </Text>
+        <Pressable
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Cancel"
+        >
           <Text className="font-inter text-body text-primary">Cancel</Text>
         </Pressable>
       </View>
@@ -273,11 +290,19 @@ export default function LogMemoryScreen() {
                   <Pressable
                     onPress={() => onChange(null)}
                     className={[
-                      'px-sm py-xs rounded border',
-                      value === null ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
+                      'rounded border px-sm py-xs',
+                      value === null
+                        ? 'border-primary bg-primary-soft'
+                        : 'border-border bg-surface',
                     ].join(' ')}
                   >
-                    <Text className={value === null ? 'text-primary font-inter-semibold text-caption' : 'text-text-muted font-inter text-caption'}>
+                    <Text
+                      className={
+                        value === null
+                          ? 'font-inter-semibold text-caption text-primary'
+                          : 'font-inter text-caption text-text-muted'
+                      }
+                    >
                       None
                     </Text>
                   </Pressable>
@@ -289,11 +314,17 @@ export default function LogMemoryScreen() {
                         key={item.place.id}
                         onPress={() => onChange(item.place!.id)}
                         className={[
-                          'px-sm py-xs rounded border',
+                          'rounded border px-sm py-xs',
                           active ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
                         ].join(' ')}
                       >
-                        <Text className={active ? 'text-primary font-inter-semibold text-caption' : 'text-text-muted font-inter text-caption'}>
+                        <Text
+                          className={
+                            active
+                              ? 'font-inter-semibold text-caption text-primary'
+                              : 'font-inter text-caption text-text-muted'
+                          }
+                        >
                           {item.place.name}
                         </Text>
                       </Pressable>
@@ -325,27 +356,42 @@ export default function LogMemoryScreen() {
         {/* Photo Grid */}
         <View className="mb-lg">
           <Text className="mb-xs font-inter-medium text-label text-text-muted">
-            {isEdit ? 'Photos (add more)' : 'Photos (Required, Max 9)'} <Text className="text-pass">*</Text>
+            {isEdit ? 'Photos (add more)' : 'Photos (Required, Max 9)'}{' '}
+            <Text className="text-pass">*</Text>
           </Text>
           <View className="flex-row flex-wrap gap-sm">
             {existingMedia.map((m) => {
               const uri = existingSigned.get(m.url);
               if (!uri) return null;
               return (
-                <View key={m.id} className="relative w-24 h-24 bg-surface-alt rounded-lg overflow-hidden">
-                  <Image source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+                <View
+                  key={m.id}
+                  className="relative h-24 w-24 overflow-hidden rounded-lg bg-surface-alt"
+                >
+                  <Image
+                    source={{ uri }}
+                    style={{ width: '100%', height: '100%' }}
+                    contentFit="cover"
+                  />
                 </View>
               );
             })}
             {images.map((uri, idx) => (
-              <View key={uri} className="relative w-24 h-24 bg-surface-alt rounded-lg overflow-hidden">
-                <Image source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+              <View
+                key={uri}
+                className="relative h-24 w-24 overflow-hidden rounded-lg bg-surface-alt"
+              >
+                <Image
+                  source={{ uri }}
+                  style={{ width: '100%', height: '100%' }}
+                  contentFit="cover"
+                />
                 <Pressable
                   onPress={() => removeImage(idx)}
                   hitSlop={6}
                   accessibilityRole="button"
                   accessibilityLabel="Remove photo"
-                  className="absolute top-1 right-1 bg-black/60 rounded-full w-9 h-9 items-center justify-center"
+                  className="absolute right-1 top-1 h-9 w-9 items-center justify-center rounded-full bg-black/60"
                 >
                   <X size={16} color="#FFFFFF" />
                 </Pressable>
@@ -356,10 +402,10 @@ export default function LogMemoryScreen() {
                 onPress={pickImage}
                 accessibilityRole="button"
                 accessibilityLabel="Add photos"
-                className="w-24 h-24 border border-dashed border-border bg-surface rounded-lg items-center justify-center"
+                className="h-24 w-24 items-center justify-center rounded-lg border border-dashed border-border bg-surface"
               >
                 <Plus size={28} className="text-text-muted" />
-                <Text className="text-text-subtle font-sans text-[10px]">Add Photo</Text>
+                <Text className="font-sans text-[10px] text-text-subtle">Add Photo</Text>
               </Pressable>
             )}
           </View>

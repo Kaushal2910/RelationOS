@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { View, Text, Pressable, Platform, Modal } from 'react-native';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
@@ -33,9 +33,7 @@ export function DateTimePickerField({
     }
   };
 
-  const formattedValue = mode === 'date'
-    ? format(value, 'yyyy-MM-dd')
-    : format(value, 'HH:mm');
+  const formattedValue = mode === 'date' ? format(value, 'yyyy-MM-dd') : format(value, 'HH:mm');
 
   const Icon = mode === 'date' ? Calendar : Clock;
   const isDark = tokens.surface !== '#fff8f7'; // simple dark mode heuristic from theme
@@ -49,7 +47,7 @@ export function DateTimePickerField({
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${formattedValue}`}
         className={[
-          'min-h-[52px] rounded-lg border bg-surface px-base flex-row items-center justify-between',
+          'min-h-[52px] flex-row items-center justify-between rounded-lg border bg-surface px-base',
           error ? 'border-pass' : 'border-border',
         ].join(' ')}
       >
@@ -63,12 +61,12 @@ export function DateTimePickerField({
         </Text>
       )}
 
-      {show && (
-        Platform.OS === 'ios' ? (
+      {show &&
+        (Platform.OS === 'ios' ? (
           <Modal transparent animationType="slide" visible={show}>
             <View className="flex-1 justify-end bg-black/45">
-              <View className="bg-surface p-base rounded-t-card border-t border-border pb-xl">
-                <View className="flex-row justify-between items-center mb-base border-b border-border pb-sm">
+              <View className="rounded-t-card border-t border-border bg-surface p-base pb-xl">
+                <View className="mb-base flex-row items-center justify-between border-b border-border pb-sm">
                   <Text className="font-inter-semibold text-body text-text">
                     Select {mode === 'date' ? 'Date' : 'Time'}
                   </Text>
@@ -96,8 +94,7 @@ export function DateTimePickerField({
             is24Hour={true}
             onChange={handlePickerChange}
           />
-        )
-      )}
+        ))}
     </View>
   );
 }

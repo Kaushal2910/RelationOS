@@ -24,16 +24,20 @@ function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise
 }
 
 // Client uses the publishable/anon key only — RLS is the real security boundary.
-export const supabase = createClient<Database>(ENV.EXPO_PUBLIC_SUPABASE_URL, ENV.EXPO_PUBLIC_SUPABASE_KEY, {
-  global: {
-    fetch: fetchWithTimeout,
+export const supabase = createClient<Database>(
+  ENV.EXPO_PUBLIC_SUPABASE_URL,
+  ENV.EXPO_PUBLIC_SUPABASE_KEY,
+  {
+    global: {
+      fetch: fetchWithTimeout,
+    },
+    auth: {
+      // SecureStore-backed on native (Keychain/Keystore, chunked + AsyncStorage
+      // fallback); AsyncStorage/localStorage on web. See lib/sessionStorage.ts.
+      storage: supabaseAuthStorage,
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: false,
+    },
   },
-  auth: {
-    // SecureStore-backed on native (Keychain/Keystore, chunked + AsyncStorage
-    // fallback); AsyncStorage/localStorage on web. See lib/sessionStorage.ts.
-    storage: supabaseAuthStorage,
-    autoRefreshToken: true,
-    persistSession: true,
-    detectSessionInUrl: false,
-  },
-});
+);

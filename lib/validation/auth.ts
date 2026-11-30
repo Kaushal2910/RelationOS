@@ -12,9 +12,7 @@ export const emailSchema = z
   .email('That doesn’t look like a valid email');
 
 // Supabase's default minimum is 6; we ask for 8 for a little more safety.
-export const passwordSchema = z
-  .string()
-  .min(8, 'Use at least 8 characters');
+export const passwordSchema = z.string().min(8, 'Use at least 8 characters');
 
 export const signInSchema = z.object({
   email: emailSchema,
@@ -28,13 +26,3 @@ export const signUpSchema = z.object({
   password: passwordSchema,
 });
 export type SignUpValues = z.infer<typeof signUpSchema>;
-
-export const profileSchema = z.object({
-  displayName: z
-    .string()
-    .trim()
-    .min(2, 'Please enter your name')
-    .max(40, 'That’s a bit long'),
-  city: z.string().trim().min(1, 'Pick your city').default('Pune'),
-});
-export type ProfileValues = z.infer<typeof profileSchema>;

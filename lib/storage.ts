@@ -29,7 +29,7 @@ function assertBlobSize(blob: Blob): void {
 export async function uploadMemoryPhoto(
   ownerId: string,
   memoryId: string,
-  file: { uri: string; name: string; type: string }
+  file: { uri: string; name: string; type: string },
 ): Promise<string> {
   const fileName = `${ownerId}/${memoryId}_${Date.now()}_${file.name}`;
 
@@ -50,12 +50,10 @@ export async function uploadMemoryPhoto(
 
   assertBlobSize(blob);
 
-  const { data, error } = await supabase.storage
-    .from(MEMORY_MEDIA_BUCKET)
-    .upload(fileName, blob, {
-      contentType: file.type || 'image/jpeg',
-      upsert: false,
-    });
+  const { data, error } = await supabase.storage.from(MEMORY_MEDIA_BUCKET).upload(fileName, blob, {
+    contentType: file.type || 'image/jpeg',
+    upsert: false,
+  });
 
   if (error) throw error;
   return data.path;
@@ -67,7 +65,7 @@ export async function uploadMemoryPhoto(
  */
 export async function uploadAvatar(
   userId: string,
-  file: { uri: string; name: string; type: string }
+  file: { uri: string; name: string; type: string },
 ): Promise<string> {
   const fileName = `${userId}/${Date.now()}_${file.name}`;
 
@@ -88,18 +86,16 @@ export async function uploadAvatar(
 
   assertBlobSize(blob);
 
-  const { data, error } = await supabase.storage
-    .from('avatars')
-    .upload(fileName, blob, {
-      contentType: file.type || 'image/jpeg',
-      upsert: true,
-    });
+  const { data, error } = await supabase.storage.from('avatars').upload(fileName, blob, {
+    contentType: file.type || 'image/jpeg',
+    upsert: true,
+  });
 
   if (error) throw error;
 
-  const { data: { publicUrl } } = supabase.storage
-    .from('avatars')
-    .getPublicUrl(data.path);
+  const {
+    data: { publicUrl },
+  } = supabase.storage.from('avatars').getPublicUrl(data.path);
 
   return publicUrl;
 }
@@ -121,9 +117,7 @@ export async function getSignedMemoryUrl(path: string): Promise<string> {
  * Delete a memory media file from storage.
  */
 export async function deleteMemoryPhoto(path: string): Promise<void> {
-  const { error } = await supabase.storage
-    .from(MEMORY_MEDIA_BUCKET)
-    .remove([path]);
+  const { error } = await supabase.storage.from(MEMORY_MEDIA_BUCKET).remove([path]);
 
   if (error) throw error;
 }
@@ -152,7 +146,7 @@ export async function signMemoryUrlsBatch(paths: string[]): Promise<Map<string, 
   }
 
   const settled = await Promise.allSettled(
-    paths.map(async (p) => ({ p, url: await getSignedMemoryUrl(p) }))
+    paths.map(async (p) => ({ p, url: await getSignedMemoryUrl(p) })),
   );
   for (const s of settled) {
     if (s.status === 'fulfilled') result.set(s.value.p, s.value.url);

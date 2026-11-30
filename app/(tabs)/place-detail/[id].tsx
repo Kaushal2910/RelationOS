@@ -1,12 +1,28 @@
 import { useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, Share, Text, useWindowDimensions, View } from 'react-native';
+import {
+  Alert,
+  Linking,
+  Pressable,
+  ScrollView,
+  Share,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, MapPin, Star, Share2, CheckCircle, BookOpen, Navigation } from 'lucide-react-native';
+import {
+  ArrowLeft,
+  MapPin,
+  Star,
+  Share2,
+  CheckCircle,
+  BookOpen,
+  Navigation,
+} from 'lucide-react-native';
 import * as Location from 'expo-location';
 import { useTheme } from '../../../theme/useTheme';
-import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../../lib/supabase';
 import { useSessionStore } from '../../../stores/session';
 import { useDataScope } from '../../../lib/dataScope';
@@ -18,7 +34,6 @@ export default function PlaceDetailScreen() {
   const insets = useSafeAreaInsets();
   const { tokens } = useTheme();
   const router = useRouter();
-  const queryClient = useQueryClient();
   const userId = useSessionStore((s) => s.session?.user.id);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { width: screenWidth } = useWindowDimensions();
@@ -65,7 +80,9 @@ export default function PlaceDetailScreen() {
       }
     }
     load();
-    return () => { mounted = false; };
+    return () => {
+      mounted = false;
+    };
   }, [id]);
 
   // Real distance from the device to the place (only when permission was
@@ -79,7 +96,9 @@ export default function PlaceDetailScreen() {
       try {
         const { status } = await Location.getForegroundPermissionsAsync();
         if (status !== 'granted' || !mounted) return;
-        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const pos = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
         if (!mounted) return;
         const toRad = (d: number) => (d * Math.PI) / 180;
         const R = 6371; // km
@@ -87,9 +106,7 @@ export default function PlaceDetailScreen() {
         const dLng = toRad(lng - pos.coords.longitude);
         const a =
           Math.sin(dLat / 2) ** 2 +
-          Math.cos(toRad(pos.coords.latitude)) *
-            Math.cos(toRad(lat)) *
-            Math.sin(dLng / 2) ** 2;
+          Math.cos(toRad(pos.coords.latitude)) * Math.cos(toRad(lat)) * Math.sin(dLng / 2) ** 2;
         setDistanceKm(2 * R * Math.asin(Math.sqrt(a)));
       } catch {
         // Location unavailable — distance stays hidden.
@@ -98,13 +115,13 @@ export default function PlaceDetailScreen() {
     return () => {
       mounted = false;
     };
-  }, [place?.id]);
+  }, [place?.id, place?.lat, place?.lng]);
 
   // ── Loading ──────────────────────────────────────────────────────────────
   if (isLoading) {
     return (
       <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
-        <View className="h-full w-full justify-center items-center">
+        <View className="h-full w-full items-center justify-center">
           <ImagePlaceholder width="100%" height="60%" />
         </View>
       </View>
@@ -114,12 +131,17 @@ export default function PlaceDetailScreen() {
   // ── Error ────────────────────────────────────────────────────────────────
   if (isError || !place) {
     return (
-      <View className="flex-1 bg-bg justify-center items-center px-lg" style={{ paddingTop: insets.top }}>
-        <Text className="font-inter-bold text-h2 text-text text-center mb-sm">Couldn't load place</Text>
-        <Text className="font-sans text-body text-text-muted text-center mb-lg">
+      <View
+        className="flex-1 items-center justify-center bg-bg px-lg"
+        style={{ paddingTop: insets.top }}
+      >
+        <Text className="mb-sm text-center font-inter-bold text-h2 text-text">
+          Couldn&apos;t load place
+        </Text>
+        <Text className="mb-lg text-center font-sans text-body text-text-muted">
           This place might not exist or there was a network error.
         </Text>
-        <Pressable onPress={() => router.back()} className="px-lg py-sm bg-primary rounded-xl">
+        <Pressable onPress={() => router.back()} className="rounded-xl bg-primary px-lg py-sm">
           <Text className="font-inter-semibold text-label text-white">Go Back</Text>
         </Pressable>
       </View>
@@ -141,9 +163,13 @@ export default function PlaceDetailScreen() {
   const handleDirections = () => {
     if (place.lat && place.lng) {
       const label = encodeURIComponent(place.name);
-      Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lng}&destination_place_id=${label}`);
+      Linking.openURL(
+        `https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lng}&destination_place_id=${label}`,
+      );
     } else {
-      const query = encodeURIComponent(`${place.name} ${place.address ?? place.area ?? place.city}`);
+      const query = encodeURIComponent(
+        `${place.name} ${place.address ?? place.area ?? place.city}`,
+      );
       Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`);
     }
   };
@@ -154,7 +180,9 @@ export default function PlaceDetailScreen() {
       place.area ? `📍 ${place.area}, ${place.city}` : `📍 ${place.city}`,
       place.description ? `\n${place.description.slice(0, 120)}…` : '',
       price ? `\n${price}` : '',
-    ].filter(Boolean).join('\n');
+    ]
+      .filter(Boolean)
+      .join('\n');
     Share.share({ message });
   };
 
@@ -162,7 +190,7 @@ export default function PlaceDetailScreen() {
     if (place.booking_url) {
       Linking.openURL(place.booking_url);
     } else {
-      Alert.alert('Booking unavailable', 'This place doesn\'t have a booking link yet.');
+      Alert.alert('Booking unavailable', "This place doesn't have a booking link yet.");
     }
   };
 
@@ -177,7 +205,8 @@ export default function PlaceDetailScreen() {
   const handleMarkAsDone = async () => {
     if (!userId || !place.id) return;
     try {
-      let query = supabase.from('wishlist')
+      let query = supabase
+        .from('wishlist')
         .update({ status: 'done' })
         .eq('place_id', place.id)
         .select('id');
@@ -190,7 +219,7 @@ export default function PlaceDetailScreen() {
       if (!data || data.length === 0) {
         Alert.alert(
           'Not on your wishlist',
-          'Like this spot on Discover first — then you can mark it as done here.'
+          'Like this spot on Discover first — then you can mark it as done here.',
         );
         return;
       }
@@ -198,13 +227,10 @@ export default function PlaceDetailScreen() {
         'Done! 💞',
         scope.coupleId
           ? 'Marked as done on your shared wishlist.'
-          : 'Marked as done on your wishlist.'
+          : 'Marked as done on your wishlist.',
       );
     } catch (err) {
-      Alert.alert(
-        "Couldn't update",
-        err instanceof Error ? err.message : 'Something went wrong.'
-      );
+      Alert.alert("Couldn't update", err instanceof Error ? err.message : 'Something went wrong.');
     }
   };
 
@@ -247,37 +273,36 @@ export default function PlaceDetailScreen() {
             {images.map((_, i) => (
               <View
                 key={i}
-                className={`w-2 h-2 rounded-full ${i === currentImageIndex ? 'bg-white' : 'bg-white/40'}`}
+                className={`h-2 w-2 rounded-full ${i === currentImageIndex ? 'bg-white' : 'bg-white/40'}`}
               />
             ))}
           </View>
         ) : null}
 
         {/* Back Button */}
-        <View className="absolute top-0 left-0 right-0 px-lg pt-sm flex-row justify-between items-center">
+        <View className="absolute left-0 right-0 top-0 flex-row items-center justify-between px-lg pt-sm">
           <Pressable
             onPress={() => router.back()}
             accessibilityRole="button"
             accessibilityLabel="Go back"
-            className="w-11 h-11 flex items-center justify-center rounded-full bg-surface/80"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-surface/80"
           >
             <ArrowLeft size={24} color={tokens.primary} />
           </Pressable>
-          <View className="w-11 h-11" />
+          <View className="h-11 w-11" />
         </View>
       </View>
 
       {/* ── Scrollable Details ─────────────────────────────────────────── */}
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}>
         <View className="px-lg" style={{ gap: 24 }}>
-
           {/* ── Header: Name + chips + meta row ─── */}
           <View style={{ gap: 12, marginTop: 20 }}>
             <Text className="font-inter-bold text-h1 text-text">{place.name}</Text>
 
             {/* Category + mood chips */}
             <View className="flex-row flex-wrap" style={{ gap: 8 }}>
-              <View className="px-md py-1.5 bg-primary-soft rounded-full">
+              <View className="rounded-full bg-primary-soft px-md py-1.5">
                 <Text className="font-inter-medium text-caption text-primary">
                   {place.category.replace(/_/g, ' ')}
                 </Text>
@@ -285,7 +310,7 @@ export default function PlaceDetailScreen() {
               {place.moods?.map((mood) => (
                 <View
                   key={mood}
-                  className="px-md py-1.5 bg-surface-alt rounded-full border border-border"
+                  className="rounded-full border border-border bg-surface-alt px-md py-1.5"
                 >
                   <Text className="font-inter-medium text-caption text-text-muted">
                     {mood.charAt(0).toUpperCase() + mood.slice(1)}
@@ -295,22 +320,24 @@ export default function PlaceDetailScreen() {
             </View>
 
             {/* Price · Rating · Distance */}
-            <View className="flex-row items-center flex-wrap" style={{ gap: 10 }}>
+            <View className="flex-row flex-wrap items-center" style={{ gap: 10 }}>
               {price ? (
                 <Text className="font-inter-medium text-label text-text">{price}</Text>
               ) : null}
-              {price ? <View className="w-1 h-1 rounded-full bg-border" /> : null}
+              {price ? <View className="h-1 w-1 rounded-full bg-border" /> : null}
               {place.rating != null ? (
                 <View className="flex-row items-center" style={{ gap: 4 }}>
                   <Star size={16} color={tokens.warning} fill={tokens.warning} />
-                  <Text className="font-inter-medium text-label text-text">{place.rating.toFixed(1)}</Text>
+                  <Text className="font-inter-medium text-label text-text">
+                    {place.rating.toFixed(1)}
+                  </Text>
                 </View>
               ) : null}
-              {place.rating != null ? <View className="w-1 h-1 rounded-full bg-border" /> : null}
+              {place.rating != null ? <View className="h-1 w-1 rounded-full bg-border" /> : null}
               {locationLabel ? (
                 <>
                   {price || place.rating != null ? (
-                    <View className="w-1 h-1 rounded-full bg-border" />
+                    <View className="h-1 w-1 rounded-full bg-border" />
                   ) : null}
                   <Text className="font-sans text-label text-text-muted">{locationLabel}</Text>
                 </>
@@ -321,7 +348,7 @@ export default function PlaceDetailScreen() {
           {/* ── About ─── */}
           <View style={{ gap: 8 }}>
             <Text className="font-inter-semibold text-h3 text-text">About</Text>
-            <Text className="font-sans text-body text-text-muted leading-relaxed">
+            <Text className="font-sans text-body leading-relaxed text-text-muted">
               {place.description ?? 'No description available.'}
             </Text>
           </View>
@@ -329,13 +356,16 @@ export default function PlaceDetailScreen() {
           {/* ── Timings + Address (stacked cards) ─── */}
           <View style={{ gap: 10 }}>
             {/* Timings */}
-            <View className="p-lg rounded-2xl bg-surface-alt flex-row items-center" style={{ gap: 16 }}>
-              <View className="w-12 h-12 rounded-full bg-primary-soft flex items-center justify-center">
+            <View
+              className="flex-row items-center rounded-2xl bg-surface-alt p-lg"
+              style={{ gap: 16 }}
+            >
+              <View className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft">
                 <BookOpen size={22} color={tokens.primary} />
               </View>
               <View className="flex-1">
                 <Text className="font-inter-semibold text-body text-text">Timings</Text>
-                <Text className="font-sans text-label text-text-muted mt-1">
+                <Text className="mt-1 font-sans text-label text-text-muted">
                   {place.timings && typeof place.timings === 'object' && 'open' in place.timings
                     ? `Open today: ${place.timings.open as string} – ${place.timings.close as string}`
                     : 'Open today: 11:00 – 20:00'}
@@ -345,18 +375,18 @@ export default function PlaceDetailScreen() {
 
             {/* Address — tapping opens Maps (replaces redundant Directions button) */}
             <Pressable
-              className="p-lg rounded-2xl bg-surface-alt flex-row items-center active:opacity-80"
+              className="flex-row items-center rounded-2xl bg-surface-alt p-lg active:opacity-80"
               style={{ gap: 16 }}
               onPress={handleDirections}
               accessibilityRole="button"
               accessibilityLabel="Open in Maps"
             >
-              <View className="w-12 h-12 rounded-full bg-primary-soft flex items-center justify-center">
+              <View className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft">
                 <MapPin size={22} color={tokens.primary} />
               </View>
               <View className="flex-1">
                 <Text className="font-inter-semibold text-body text-text">Address</Text>
-                <Text className="font-sans text-label text-text-muted mt-1" numberOfLines={2}>
+                <Text className="mt-1 font-sans text-label text-text-muted" numberOfLines={2}>
                   {place.address ?? place.area ?? place.city}
                 </Text>
               </View>
@@ -365,7 +395,7 @@ export default function PlaceDetailScreen() {
           </View>
 
           {/* ── Interaction Row ─── */}
-          <View className="flex-row items-center justify-between py-base border-t border-border">
+          <View className="flex-row items-center justify-between border-t border-border py-base">
             <Pressable
               className="flex-row items-center active:opacity-70"
               style={{ gap: 8 }}
@@ -378,7 +408,7 @@ export default function PlaceDetailScreen() {
             </Pressable>
             <View className="flex-row" style={{ gap: 12 }}>
               <Pressable
-                className="w-11 h-11 rounded-full border border-border flex items-center justify-center active:opacity-70"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-border active:opacity-70"
                 onPress={handleShare}
                 accessibilityRole="button"
                 accessibilityLabel="Share"
@@ -386,8 +416,10 @@ export default function PlaceDetailScreen() {
                 <Share2 size={22} color={tokens.textMuted} />
               </Pressable>
               <Pressable
-                className="w-11 h-11 rounded-full border border-border flex items-center justify-center active:opacity-70"
-                onPress={() => Alert.alert('Coming soon', 'Favorites will be available in a future update 💞')}
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-border active:opacity-70"
+                onPress={() =>
+                  Alert.alert('Coming soon', 'Favorites will be available in a future update 💞')
+                }
                 accessibilityRole="button"
                 accessibilityLabel="Add to favorites"
               >
@@ -400,13 +432,13 @@ export default function PlaceDetailScreen() {
 
       {/* ── Sticky Bottom Bar ──────────────────────────────────────────── */}
       <View
-        className="absolute bottom-0 left-0 right-0 bg-surface border-t border-border"
+        className="absolute bottom-0 left-0 right-0 border-t border-border bg-surface"
         style={{ paddingBottom: insets.bottom + 8, paddingTop: 12, paddingHorizontal: 20 }}
       >
         <View className="flex-row items-center" style={{ gap: 12 }}>
           {/* Book */}
           <Pressable
-            className="h-[52px] rounded-xl bg-surface-alt flex-row items-center justify-center active:opacity-70"
+            className="h-[52px] flex-row items-center justify-center rounded-xl bg-surface-alt active:opacity-70"
             style={{ width: 80, gap: 6 }}
             onPress={handleBook}
             accessibilityRole="button"
@@ -418,7 +450,7 @@ export default function PlaceDetailScreen() {
 
           {/* Save to Calendar — primary CTA, no icon */}
           <Pressable
-            className="flex-1 h-[52px] bg-primary rounded-xl flex-row items-center justify-center active:opacity-90"
+            className="h-[52px] flex-1 flex-row items-center justify-center rounded-xl bg-primary active:opacity-90"
             onPress={handleSaveToCalendar}
             accessibilityRole="button"
             accessibilityLabel="Save to calendar"

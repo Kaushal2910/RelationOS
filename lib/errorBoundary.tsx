@@ -44,17 +44,17 @@ export class ErrorBoundary extends Component<Props, State> {
   render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <View className="flex-1 items-center justify-center p-lg bg-bg">
-          <Text className="font-inter-bold text-h2 text-text mb-sm">
+        <View className="flex-1 items-center justify-center bg-bg p-lg">
+          <Text className="mb-sm font-inter-bold text-h2 text-text">
             {this.props.fallbackTitle ?? 'Something went wrong'}
           </Text>
-          <Text className="font-inter text-body text-text-muted text-center mb-lg max-w-[280px]">
+          <Text className="font-inter mb-lg max-w-[280px] text-center text-body text-text-muted">
             {this.props.fallbackMessage ??
               'An unexpected error occurred. Please restart the app — your data is safe.'}
           </Text>
           <Pressable
             onPress={this.handleReset}
-            className="px-lg py-sm rounded-xl bg-primary active:scale-95"
+            className="rounded-xl bg-primary px-lg py-sm active:scale-95"
           >
             <Text className="font-inter-semibold text-caption text-white">Try Again</Text>
           </Pressable>

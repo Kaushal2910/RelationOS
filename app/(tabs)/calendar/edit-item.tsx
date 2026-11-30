@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import { View, Text, ScrollView, Pressable, ActivityIndicator, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -8,18 +8,30 @@ import * as z from 'zod';
 import { TextField } from '../../../components/ui/TextField';
 import { Button } from '../../../components/ui/Button';
 import { DateTimePickerField } from '../../../components/ui/DateTimePickerField';
-import { useUpdateCalendarItem, useDeleteCalendarItem, useCalendarItemById } from '../../../lib/queries/useCalendar';
+import {
+  useUpdateCalendarItem,
+  useDeleteCalendarItem,
+  useCalendarItemById,
+} from '../../../lib/queries/useCalendar';
 import { useWishlistForUser } from '../../../lib/queries/useWishlist';
-import { usePlaces } from '../../../lib/queries/usePlaces';
+import { PlacePicker } from '../../../components/calendar/PlacePicker';
 import { useSessionStore } from '../../../stores/session';
 import { useDataScope } from '../../../lib/dataScope';
 import { useTheme } from '../../../theme/useTheme';
-import { startOfMonth, endOfMonth, format } from 'date-fns';
 
 const schema = z.object({
   title: z.string().min(1, 'Title is required'),
   starts_at: z.date(),
-  type: z.enum(['date', 'anniversary', 'birthday', 'trip', 'movie_night', 'reservation', 'event', 'other']),
+  type: z.enum([
+    'date',
+    'anniversary',
+    'birthday',
+    'trip',
+    'movie_night',
+    'reservation',
+    'event',
+    'other',
+  ]),
   place_id: z.string().nullable(),
   notes: z.string().nullable(),
   status: z.enum(['planned', 'done', 'cancelled']),
@@ -59,7 +71,12 @@ export default function EditCalendarItemScreen() {
   // Fetch the calendar item directly by ID — no month-range restriction.
   const { data: calendarItem, isLoading } = useCalendarItemById(scope, id);
 
-  const { control, handleSubmit, reset, formState: { errors } } = useForm<FormValues>({
+  const {
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       title: '',
@@ -104,32 +121,28 @@ export default function EditCalendarItemScreen() {
         onError: (err) => {
           Alert.alert('Error updating plan', err.message);
         },
-      }
+      },
     );
   };
 
   const handleDelete = () => {
     if (!id) return;
 
-    Alert.alert(
-      'Delete Plan',
-      'Are you sure you want to delete this plan?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            deleteItem(id, {
-              onSuccess: () => router.back(),
-              onError: (err) => {
-                Alert.alert('Error deleting plan', err.message);
-              },
-            });
-          },
+    Alert.alert('Delete Plan', 'Are you sure you want to delete this plan?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          deleteItem(id, {
+            onSuccess: () => router.back(),
+            onError: (err) => {
+              Alert.alert('Error deleting plan', err.message);
+            },
+          });
         },
-      ]
-    );
+      },
+    ]);
   };
 
   if (isLoading) {
@@ -142,9 +155,12 @@ export default function EditCalendarItemScreen() {
 
   if (!calendarItem) {
     return (
-      <View className="flex-1 items-center justify-center p-base bg-bg" style={{ paddingTop: insets.top }}>
+      <View
+        className="flex-1 items-center justify-center bg-bg p-base"
+        style={{ paddingTop: insets.top }}
+      >
         <Text className="font-inter-bold text-h2 text-text">Plan Not Found</Text>
-        <Text className="font-inter text-body text-text-muted mt-sm text-center">
+        <Text className="font-inter mt-sm text-center text-body text-text-muted">
           This plan may have been deleted or is no longer accessible.
         </Text>
         <View className="mt-base w-full">
@@ -157,7 +173,7 @@ export default function EditCalendarItemScreen() {
   return (
     <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
       {/* Header */}
-      <View className="px-base pb-sm pt-sm border-b border-border flex-row justify-between items-center">
+      <View className="flex-row items-center justify-between border-b border-border px-base pb-sm pt-sm">
         <Text className="font-inter-bold text-h2 text-text">Edit Plan</Text>
         <Pressable onPress={() => router.back()} accessibilityRole="button">
           <Text className="font-inter text-body text-primary">Cancel</Text>
@@ -202,7 +218,9 @@ export default function EditCalendarItemScreen() {
                       active ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
                     ].join(' ')}
                   >
-                    <Text className={`font-inter-medium text-caption ${active ? 'text-primary' : 'text-text-muted'}`}>
+                    <Text
+                      className={`font-inter-medium text-caption ${active ? 'text-primary' : 'text-text-muted'}`}
+                    >
                       {t.label}
                     </Text>
                   </Pressable>
@@ -230,7 +248,9 @@ export default function EditCalendarItemScreen() {
                       active ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
                     ].join(' ')}
                   >
-                    <Text className={`font-inter-medium text-caption ${active ? 'text-primary' : 'text-text-muted'}`}>
+                    <Text
+                      className={`font-inter-medium text-caption ${active ? 'text-primary' : 'text-text-muted'}`}
+                    >
                       {s.label}
                     </Text>
                   </Pressable>
@@ -284,72 +304,16 @@ export default function EditCalendarItemScreen() {
 
         {/* Wishlist place select with Search */}
         <View className="mb-base mt-sm">
-          <Text className="mb-xs font-inter-medium text-label text-text-muted">Link a Saved Spot</Text>
+          <Text className="mb-xs font-inter-medium text-label text-text-muted">
+            Link a Saved Spot
+          </Text>
 
           <Controller
             control={control}
             name="place_id"
-            render={({ field: { onChange, value } }) => {
-              const [searchQuery, setSearchQuery] = useState('');
-              const { data: allPlaces } = usePlaces();
-
-              const displayedPlaces = useMemo(() => {
-                if (!searchQuery.trim()) {
-                  // If query is empty, show mutually liked/wishlisted items
-                  return (wishlist || []).map(item => item.place).filter((p): p is NonNullable<typeof p> => !!p);
-                }
-                // Otherwise, search from all active spots in the database
-                return (allPlaces || []).filter(place =>
-                  place.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                  place.city.toLowerCase().includes(searchQuery.toLowerCase())
-                );
-              }, [searchQuery, wishlist, allPlaces]);
-
-              return (
-                <View className="space-y-sm">
-                  {/* Search Box */}
-                  <View className="mb-sm">
-                    <TextField
-                      label="Search Spots"
-                      placeholder="Search spot name..."
-                      value={searchQuery}
-                      onChangeText={setSearchQuery}
-                    />
-                  </View>
-
-                  <View className="flex-row flex-wrap gap-xs">
-                    <Pressable
-                      onPress={() => onChange(null)}
-                      className={[
-                        'px-sm py-xs rounded border',
-                        value === null ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
-                      ].join(' ')}
-                    >
-                      <Text className={value === null ? 'text-primary font-inter-semibold text-caption' : 'text-text-muted font-inter text-caption'}>
-                        None
-                      </Text>
-                    </Pressable>
-                    {displayedPlaces.map((place) => {
-                      const active = value === place.id;
-                      return (
-                        <Pressable
-                          key={place.id}
-                          onPress={() => onChange(place.id)}
-                          className={[
-                            'px-sm py-xs rounded border',
-                            active ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
-                          ].join(' ')}
-                        >
-                          <Text className={active ? 'text-primary font-inter-semibold text-caption' : 'text-text-muted font-inter text-caption'}>
-                            {place.name}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
-              );
-            }}
+            render={({ field: { onChange, value } }) => (
+              <PlacePicker value={value} onChange={onChange} wishlist={wishlist} />
+            )}
           />
         </View>
 
@@ -370,17 +334,8 @@ export default function EditCalendarItemScreen() {
         />
 
         <View className="mt-base flex-col gap-sm">
-          <Button
-            label="Update Plan"
-            onPress={handleSubmit(onSubmit)}
-            loading={isUpdating}
-          />
-          <Button
-            label="Delete Plan"
-            onPress={handleDelete}
-            variant="ghost"
-            loading={isDeleting}
-          />
+          <Button label="Update Plan" onPress={handleSubmit(onSubmit)} loading={isUpdating} />
+          <Button label="Delete Plan" onPress={handleDelete} variant="ghost" loading={isDeleting} />
         </View>
       </ScrollView>
     </View>

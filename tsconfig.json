@@ -2,15 +2,11 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
+    // PR 0.2: dead locals are compile errors, not just lint warnings.
+    "noUnusedLocals": true,
     // jest + node are needed for __tests__/ globals (describe/it/expect, fs, path)
     // under expo's tsconfig base. Do NOT remove — CI runs `npx tsc --noEmit`.
     "types": ["jest", "node"]
   },
-  "include": [
-    "**/*.ts",
-    "**/*.tsx",
-    ".expo/types/**/*.ts",
-    "expo-env.d.ts",
-    "nativewind-env.d.ts"
-  ]
+  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts", "nativewind-env.d.ts"]
 }

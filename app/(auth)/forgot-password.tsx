@@ -10,7 +10,9 @@ import { TextField } from '../../components/ui/TextField';
 import { Button } from '../../components/ui/Button';
 import { sendPasswordResetEmail, authErrorMessage } from '../../lib/auth';
 
-const schema = z.object({ email: z.string().trim().min(1, 'Email is required').email('Enter a valid email') });
+const schema = z.object({
+  email: z.string().trim().min(1, 'Email is required').email('Enter a valid email'),
+});
 type FormValues = z.infer<typeof schema>;
 
 /**
@@ -24,7 +26,11 @@ export default function ForgotPasswordScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
 
-  const { control, handleSubmit, formState: { errors } } = useForm<FormValues>({
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { email: '' },
   });
@@ -50,13 +56,20 @@ export default function ForgotPasswordScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
-        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, paddingTop: insets.top + 24 }}
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: 'center',
+          padding: 24,
+          paddingTop: insets.top + 24,
+        }}
         keyboardShouldPersistTaps="handled"
       >
         {sentTo ? (
           <View className="items-center">
-            <Text className="mb-xs font-display text-h1 text-text text-center">Check your inbox</Text>
-            <Text className="mb-lg font-sans text-body text-text-muted text-center">
+            <Text className="mb-xs text-center font-display text-h1 text-text">
+              Check your inbox
+            </Text>
+            <Text className="mb-lg text-center font-sans text-body text-text-muted">
               We sent a reset link to {sentTo}. Open it to choose a new password.
             </Text>
             <Button label="Back to Sign in" onPress={() => router.replace('/(auth)/sign-in')} />
@@ -65,7 +78,7 @@ export default function ForgotPasswordScreen() {
           <>
             <Text className="mb-xs font-display text-h1 text-text">Forgot password?</Text>
             <Text className="mb-lg font-sans text-body text-text-muted">
-              Enter your email and we'll send you a link to reset your password.
+              Enter your email and we&apos;ll send you a link to reset your password.
             </Text>
 
             <Controller

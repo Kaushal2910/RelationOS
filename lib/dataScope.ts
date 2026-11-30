@@ -32,7 +32,9 @@ export function useDataScope(): DataScope {
  */
 export function applyScope<T>(qb: T, scope: DataScope): T {
   const b = qb as any;
-  return (scope.coupleId ? b.eq('couple_id', scope.coupleId) : b.eq('created_by', scope.userId)) as T;
+  return (
+    scope.coupleId ? b.eq('couple_id', scope.coupleId) : b.eq('created_by', scope.userId)
+  ) as T;
 }
 
 /** `couple_id` payload for inserts: null when solo (row stays private via created_by). */

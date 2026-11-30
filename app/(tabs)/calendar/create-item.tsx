@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useEffect } from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -10,15 +10,23 @@ import { Button } from '../../../components/ui/Button';
 import { DateTimePickerField } from '../../../components/ui/DateTimePickerField';
 import { useCreateCalendarItem } from '../../../lib/queries/useCalendar';
 import { useWishlistForUser } from '../../../lib/queries/useWishlist';
-import { usePlaces } from '../../../lib/queries/usePlaces';
+import { PlacePicker } from '../../../components/calendar/PlacePicker';
 import { useSessionStore } from '../../../stores/session';
 import { useDataScope } from '../../../lib/dataScope';
-import { useTheme } from '../../../theme/useTheme';
 
 const schema = z.object({
   title: z.string().min(1, 'Title is required'),
   starts_at: z.date(),
-  type: z.enum(['date', 'anniversary', 'birthday', 'trip', 'movie_night', 'reservation', 'event', 'other']),
+  type: z.enum([
+    'date',
+    'anniversary',
+    'birthday',
+    'trip',
+    'movie_night',
+    'reservation',
+    'event',
+    'other',
+  ]),
   place_id: z.string().nullable(),
   notes: z.string().nullable(),
 });
@@ -39,7 +47,6 @@ const TYPES = [
 export default function CreateCalendarItemScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { tokens } = useTheme();
   const { place_id } = useLocalSearchParams<{ place_id?: string }>();
   const userId = useSessionStore((s) => s.session?.user.id);
   const scope = useDataScope();
@@ -47,7 +54,12 @@ export default function CreateCalendarItemScreen() {
   const { data: wishlist } = useWishlistForUser(userId);
   const { mutate: createItem, isPending } = useCreateCalendarItem(scope);
 
-  const { control, handleSubmit, setValue, formState: { errors } } = useForm<FormValues>({
+  const {
+    control,
+    handleSubmit,
+    setValue,
+    formState: { errors },
+  } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       title: '',
@@ -81,14 +93,14 @@ export default function CreateCalendarItemScreen() {
       },
       {
         onSuccess: () => router.back(),
-      }
+      },
     );
   };
 
   return (
     <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
       {/* Header */}
-      <View className="px-base pb-sm pt-sm border-b border-border flex-row justify-between items-center">
+      <View className="flex-row items-center justify-between border-b border-border px-base pb-sm pt-sm">
         <Text className="font-inter-bold text-h2 text-text">New Plan</Text>
         <Pressable onPress={() => router.back()} accessibilityRole="button">
           <Text className="font-inter text-body text-primary">Cancel</Text>
@@ -133,7 +145,9 @@ export default function CreateCalendarItemScreen() {
                       active ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
                     ].join(' ')}
                   >
-                    <Text className={`font-inter-medium text-caption ${active ? 'text-primary' : 'text-text-muted'}`}>
+                    <Text
+                      className={`font-inter-medium text-caption ${active ? 'text-primary' : 'text-text-muted'}`}
+                    >
                       {t.label}
                     </Text>
                   </Pressable>
@@ -187,72 +201,16 @@ export default function CreateCalendarItemScreen() {
 
         {/* Wishlist place select with Search */}
         <View className="mb-base mt-sm">
-          <Text className="mb-xs font-inter-medium text-label text-text-muted">Link a Saved Spot</Text>
+          <Text className="mb-xs font-inter-medium text-label text-text-muted">
+            Link a Saved Spot
+          </Text>
 
           <Controller
             control={control}
             name="place_id"
-            render={({ field: { onChange, value } }) => {
-              const [searchQuery, setSearchQuery] = useState('');
-              const { data: allPlaces } = usePlaces();
-
-              const displayedPlaces = useMemo(() => {
-                if (!searchQuery.trim()) {
-                  // If query is empty, show mutually liked/wishlisted items
-                  return (wishlist || []).map(item => item.place).filter((p): p is NonNullable<typeof p> => !!p);
-                }
-                // Otherwise, search from all active spots in the database
-                return (allPlaces || []).filter(place =>
-                  place.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                  place.city.toLowerCase().includes(searchQuery.toLowerCase())
-                );
-              }, [searchQuery, wishlist, allPlaces]);
-
-              return (
-                <View className="space-y-sm">
-                  {/* Search Box */}
-                  <View className="mb-sm">
-                    <TextField
-                      label="Search Spots"
-                      placeholder="Search spot name..."
-                      value={searchQuery}
-                      onChangeText={setSearchQuery}
-                    />
-                  </View>
-
-                  <View className="flex-row flex-wrap gap-xs">
-                    <Pressable
-                      onPress={() => onChange(null)}
-                      className={[
-                        'px-sm py-xs rounded border',
-                        value === null ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
-                      ].join(' ')}
-                    >
-                      <Text className={value === null ? 'text-primary font-inter-semibold text-caption' : 'text-text-muted font-inter text-caption'}>
-                        None
-                      </Text>
-                    </Pressable>
-                    {displayedPlaces.map((place) => {
-                      const active = value === place.id;
-                      return (
-                        <Pressable
-                          key={place.id}
-                          onPress={() => onChange(place.id)}
-                          className={[
-                            'px-sm py-xs rounded border',
-                            active ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
-                          ].join(' ')}
-                        >
-                          <Text className={active ? 'text-primary font-inter-semibold text-caption' : 'text-text-muted font-inter text-caption'}>
-                            {place.name}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
-              );
-            }}
+            render={({ field: { onChange, value } }) => (
+              <PlacePicker value={value} onChange={onChange} wishlist={wishlist} />
+            )}
           />
         </View>
 
@@ -273,11 +231,7 @@ export default function CreateCalendarItemScreen() {
         />
 
         <View className="mt-base">
-          <Button
-            label="Save Plan"
-            onPress={handleSubmit(onSubmit)}
-            loading={isPending}
-          />
+          <Button label="Save Plan" onPress={handleSubmit(onSubmit)} loading={isPending} />
         </View>
       </ScrollView>
     </View>

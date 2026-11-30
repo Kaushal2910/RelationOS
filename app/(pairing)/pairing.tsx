@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
@@ -60,16 +60,31 @@ export default function PairingScreen() {
   // ponytail: if the app is killed mid-wait the code is lost and a new one is
   // minted next time (orphan pending couple, harmless + RLS-scoped). Persist/
   // resume the pending code only if users complain.
+  // Guards against two mints racing when the effect re-runs before the first
+  // request resolves.
+  const mintingRef = useRef(false);
+
   useEffect(() => {
     if (mode !== 'generate' || code || busy || !userId) return;
-    setBusy(true);
-    generateInviteCode(userId)
-      .then((r) => {
+    if (mintingRef.current) return;
+    mintingRef.current = true;
+
+    // Start on a microtask: setting the loading flag synchronously from the
+    // effect body would cascade an extra render, but the request still goes out
+    // immediately.
+    void Promise.resolve().then(async () => {
+      setBusy(true);
+      try {
+        const r = await generateInviteCode(userId);
         setCode(r.code);
         setCoupleId(r.coupleId);
-      })
-      .catch((e) => setError(pairingErrorMessage(e)))
-      .finally(() => setBusy(false));
+      } catch (e) {
+        mintingRef.current = false;
+        setError(pairingErrorMessage(e));
+      } finally {
+        setBusy(false);
+      }
+    });
   }, [mode, code, busy, userId]);
 
   // Live "partner joined": when the couple row flips to active, merge this
@@ -86,7 +101,7 @@ export default function PairingScreen() {
         async () => {
           await mergeAndCelebrate();
           refreshProfile();
-        }
+        },
       )
       .subscribe();
     return () => {

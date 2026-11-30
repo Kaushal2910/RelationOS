@@ -19,10 +19,10 @@ plans, log memories, send daily snaps, and build a streak — alone or paired.
 The following were added after the last dev-client build, so the running dev build is
 **stale** until you rebuild:
 
-| Module | Why it matters |
-|---|---|
-| `expo-linear-gradient` | Profile avatar halo |
-| `expo-secure-store` | Auth session storage (Keychain/Keystore) |
+| Module                 | Why it matters                           |
+| ---------------------- | ---------------------------------------- |
+| `expo-linear-gradient` | Profile avatar halo                      |
+| `expo-secure-store`    | Auth session storage (Keychain/Keystore) |
 
 ```bash
 eas build --profile development --platform android   # or ios
@@ -47,13 +47,13 @@ npm start                 # press 'a' / 'i', or scan the QR with the dev client
 
 ## Scripts
 
-| Command | What it does |
-|---|---|
-| `npm test` | Jest unit tests (`jest-expo` preset). Suites: `lib/auth`, `lib/pairing`, `lib/sessionStorage`, error reporting (logger → `error_logs`), RPC SQL contract tests, theme-contrast spot-check. |
-| `npm run test:watch` | Jest in watch mode |
-| `npx tsc --noEmit` | Strict typecheck (must be green before PR) |
-| `npm run android` / `npm run ios` | Native run against a connected device |
-| `npm run web` | Web preview (Supabase works; SecureStore falls back) |
+| Command                           | What it does                                                                                                                                                                               |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm test`                        | Jest unit tests (`jest-expo` preset). Suites: `lib/auth`, `lib/pairing`, `lib/sessionStorage`, error reporting (logger → `error_logs`), RPC SQL contract tests, theme-contrast spot-check. |
+| `npm run test:watch`              | Jest in watch mode                                                                                                                                                                         |
+| `npx tsc --noEmit`                | Strict typecheck (must be green before PR)                                                                                                                                                 |
+| `npm run android` / `npm run ios` | Native run against a connected device                                                                                                                                                      |
+| `npm run web`                     | Web preview (Supabase works; SecureStore falls back)                                                                                                                                       |
 
 ### Notes on the test setup
 
