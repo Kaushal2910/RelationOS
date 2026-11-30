@@ -1,0 +1,92 @@
+name: OTA Update
+
+# Manual only. An EAS Update reaches installed apps the moment it is published,
+# so it must never fire on push. Production additionally goes through the
+# `production` GitHub Environment, whose approval rules gate the run.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: EAS environment to publish to (also the update branch)
+        type: choice
+        required: true
+        default: preview
+        options:
+          - preview
+          - production
+      message:
+        description: Update message shown in the EAS dashboard
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# One in-flight publish per environment; never cancel a half-published update.
+concurrency:
+  group: ota-update-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Publish OTA update (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.environment }}
+    env:
+      # Public, non-secret values so app.config.ts / lib/env.ts can load.
+      EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      EXPO_PUBLIC_SUPABASE_KEY: sb_publishable_ci_dummy_key
+    steps:
+      # Fail closed before anything is installed: a production bundle must be cut
+      # from main, never from a feature branch selected in the dispatch dropdown.
+      # GITHUB_REF comes from the runner environment (no expression interpolation
+      # in the script, so nothing user-controlled reaches the shell).
+      - name: Enforce production updates only from main
+        if: inputs.environment == 'production'
+        run: |
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "::error::Production OTA updates must be dispatched from refs/heads/main (got ${GITHUB_REF})."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Test
+        run: npm test
+
+      # Inputs are passed through env, never interpolated into the script, so a
+      # crafted update message cannot inject shell commands. The CLI is pinned so
+      # a new release cannot change publishing behaviour mid-flight.
+      - name: Publish update
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          OTA_ENV: ${{ inputs.environment }}
+          OTA_MESSAGE: ${{ inputs.message }}
+        run: |
+          npx --yes eas-cli@27.11.0 update \
+            --branch "$OTA_ENV" \
+            --environment "$OTA_ENV" \
+            --message "$OTA_MESSAGE" \
+            --non-interactive
