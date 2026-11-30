@@ -30,6 +30,7 @@ const M0020 = readMigration('0020_account_security_and_indexes.sql');
 const M0021 = readMigration('0021_error_logging.sql');
 const M0022 = readMigration('0022_add_unpaired_couple_status.sql');
 const M0023 = readMigration('0023_core_loop_hardening_and_retention.sql');
+const M0024 = readMigration('0024_redeem_rate_limit_fix.sql');
 
 describe('get_deck_for_user (0019)', () => {
   it('rejects caller-supplied user ids — must verify against auth.uid()', () => {
@@ -254,6 +255,38 @@ describe('unpair retention (0023)', () => {
     expect(M0023).toMatch(/create trigger couples_single_active/);
     expect(M0023).toMatch(/raise exception 'already_in_active_couple'/);
     expect(M0023).toMatch(/before insert or update of status, user_a_id, user_b_id/);
+  });
+});
+
+describe('redeem_invite_code brute-force lockout (0024)', () => {
+  it('keeps the attempt ledger server-side only (RLS on, no client grants)', () => {
+    expect(M0024).toMatch(/create table if not exists public\.redeem_attempts/);
+    expect(M0024).toMatch(/enable row level security/);
+    expect(M0024).toMatch(
+      /revoke all on table public\.redeem_attempts from public, anon, authenticated/,
+    );
+  });
+
+  it('returns failed attempts as data so the transaction commits (no raise)', () => {
+    const body = M0024.slice(M0024.indexOf('create or replace function public.redeem_invite_code'));
+    expect(body).toMatch(/'error', 'invalid'/);
+    expect(body).toMatch(/'error', 'expired'/);
+    expect(body).toMatch(/'error', 'rate_limited'/);
+    expect(body).not.toMatch(/raise exception 'invalid'/);
+    expect(body).not.toMatch(/raise exception 'expired'/);
+  });
+
+  it('locks out after 5 failed attempts in a rolling 15 minutes', () => {
+    expect(M0024).toMatch(/interval '15 minutes'/);
+    expect(M0024).toMatch(/v_recent >= 5/);
+  });
+
+  it('serializes per user with an advisory lock and restricts execute to authenticated', () => {
+    expect(M0024).toMatch(/pg_advisory_xact_lock/);
+    expect(M0024).toMatch(/search_path = public, pg_temp/);
+    expect(M0024).toMatch(
+      /revoke all on function public\.redeem_invite_code\(text\) from public, anon;\s*grant execute on function public\.redeem_invite_code\(text\) to authenticated;/,
+    );
   });
 });
 

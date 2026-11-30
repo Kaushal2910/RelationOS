@@ -6,6 +6,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      scope:
+        description: Which CI groups to run
+        type: choice
+        options: [all, quality, db, security]
+        default: all
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -15,8 +21,56 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect changed paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      quality: ${{ steps.filter.outputs.quality }}
+      db: ${{ steps.filter.outputs.db }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Filter paths
+        id: filter
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
+        with:
+          filters: |
+            quality:
+              - 'app/**'
+              - 'components/**'
+              - 'lib/**'
+              - 'stores/**'
+              - 'theme/**'
+              - 'types/**'
+              - '**tests**/**'
+              - 'scripts/**'
+              - 'package*.json'
+              - 'tsconfig.json'
+              - 'eslint.config.js'
+              - '.prettierrc'
+              - 'app.config.ts'
+              - 'eas.json'
+              - '.github/workflows/**'
+            db:
+              - 'supabase/**'
+              - 'scripts/test-db-rls.mjs'
+              - '.github/workflows/ci.yml'
+
   quality:
     name: Quality (Node 22)
+    needs: changes
+    if: >-
+      ${{
+        (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","quality"]'), inputs.scope))
+        || (github.event_name != 'workflow_dispatch' && needs.changes.outputs.quality == 'true')
+      }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -50,8 +104,46 @@ jobs:
       - name: Test
         run: npm test
 
+  secret-guard:
+    name: Secret scan (gitleaks)
+    if: >-
+      ${{
+        github.event_name != 'workflow_dispatch'
+        || contains(fromJSON('["all","security"]'), inputs.scope)
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout (full history)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install pinned gitleaks
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          set -euo pipefail
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/${archive}" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Scan for secrets
+        run: gitleaks detect --source . --redact --verbose
+
   db-migrations:
     name: DB migrations + RLS tests (local Supabase)
+    needs: changes
+    if: >-
+      ${{
+        (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","db"]'), inputs.scope))
+        || (github.event_name != 'workflow_dispatch' && needs.changes.outputs.db == 'true')
+      }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -80,18 +172,10 @@ jobs:
       - name: Apply all migrations and seed from scratch
         run: supabase db reset
 
-      # `supabase db lint --level error` exits 0 even when it prints error-level
-      # findings (verified against the broken 0020 sign_media_urls RPC), so the
-      # output is inspected as well as the exit code.
+      # `db lint` prints findings but exits 0 by default, so --fail-on error is required
+      # to make error-level findings fail the job (verified: exits 1 on a deliberate error).
       - name: Lint local schema (error-level findings are fatal)
-        run: |
-          set -euo pipefail
-          findings="$(supabase db lint --local --level error)"
-          printf '%s\n' "$findings"
-          if printf '%s' "$findings" | grep -Eq '"level"[[:space:]]*:[[:space:]]*"error"'; then
-            echo '::error::supabase db lint reported error-level findings.'
-            exit 1
-          fi
+        run: supabase db lint --local --level error --fail-on error
 
       - name: Run RLS + retention integration tests
         run: npm run test:db
@@ -99,3 +183,24 @@ jobs:
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
+
+  ci-gate:
+    name: CI gate
+    needs: [secret-guard, quality, db-migrations]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Skipped (path-filtered) jobs are allowed; only failure or cancellation blocks merge.
+      - name: Fail if any required job failed or was cancelled
+        env:
+          SECRET_GUARD: ${{ needs.secret-guard.result }}
+          QUALITY: ${{ needs.quality.result }}
+          DB_MIGRATIONS: ${{ needs.db-migrations.result }}
+        run: |
+          echo "secret-guard=$SECRET_GUARD quality=$QUALITY db-migrations=$DB_MIGRATIONS"
+          for result in "$SECRET_GUARD" "$QUALITY" "$DB_MIGRATIONS"; do
+            case "$result" in
+              failure|cancelled) echo "::error::A required CI job did not succeed."; exit 1 ;;
+            esac
+          done

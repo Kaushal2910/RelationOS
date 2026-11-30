@@ -84,6 +84,17 @@ function eq(label, actual, expected) {
   ok(label, show(actual) === show(expected), `expected ${show(expected)}, got ${show(actual)}`);
 }
 
+function failedAs(label, response, reason) {
+  const got = response?.error
+    ? `unexpected error: ${response.error.message}`
+    : show(response?.data);
+  ok(
+    label,
+    !response?.error && response?.data?.ok === false && response.data.error === reason,
+    `expected { ok: false, error: '${reason}' }, got ${got}`,
+  );
+}
+
 function noError(label, response) {
   ok(label, !response?.error, response?.error?.message ?? '');
 }
@@ -170,7 +181,7 @@ try {
 
     const redeemed = await B.client.rpc('redeem_invite_code', { p_code: code });
     noError('partner redeems the code', redeemed);
-    AB = typeof redeemed.data === 'string' ? redeemed.data : firstRow(redeemed)?.redeem_invite_code;
+    AB = redeemed.data?.couple_id;
     ok(
       'redeem_invite_code returns the new couple id',
       typeof AB === 'string' && AB.length === 36,
@@ -455,8 +466,7 @@ try {
     const code = firstRow(invite)?.code;
     const redeemed = await B.client.rpc('redeem_invite_code', { p_code: code });
     noError('the same partner can re-pair', redeemed);
-    AABB =
-      typeof redeemed.data === 'string' ? redeemed.data : firstRow(redeemed)?.redeem_invite_code;
+    AABB = redeemed.data?.couple_id;
     ok('a fresh couple is created', AABB !== AB && typeof AABB === 'string', show(AABB));
 
     const restored = await admin
@@ -505,7 +515,7 @@ try {
       .from('invite_codes')
       .update({ expires_at: new Date(Date.now() - 60000).toISOString() })
       .eq('code', ownCode);
-    isError(
+    failedAs(
       'an expired code is rejected',
       await D.client.rpc('redeem_invite_code', { p_code: ownCode }),
       'expired',
@@ -519,10 +529,29 @@ try {
       'row-level security',
     );
 
-    isError(
+    // Five failed redemptions commit (the failure is returned, not raised), so
+    // the sixth attempt inside 15 minutes is locked out.
+    failedAs(
       'an unknown code is rejected',
       await E.client.rpc('redeem_invite_code', { p_code: 'QQQQQQ' }),
       'invalid',
+    );
+    for (let i = 0; i < 4; i += 1) {
+      failedAs(
+        `bad redemption ${i + 2} of 5 is rejected`,
+        await E.client.rpc('redeem_invite_code', { p_code: 'QQQQQQ' }),
+        'invalid',
+      );
+    }
+    const ledger = await admin
+      .from('redeem_attempts')
+      .select('user_id', { count: 'exact', head: true })
+      .eq('user_id', E.id);
+    eq('the five bad redemptions were committed to the ledger', ledger.count, 5);
+    failedAs(
+      'the sixth bad redemption inside 15 minutes is rate limited',
+      await E.client.rpc('redeem_invite_code', { p_code: 'QQQQQQ' }),
+      'rate_limited',
     );
 
     // A failed redemption rolls its transaction back, so the cap that can hold

@@ -576,6 +576,22 @@ export type Database = {
           },
         ];
       };
+      redeem_attempts: {
+        Row: {
+          attempted_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempted_at?: string;
+          user_id: string;
+        };
+        Update: {
+          attempted_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       swipes: {
         Row: {
           created_at: string | null;
@@ -783,7 +799,7 @@ export type Database = {
           place_id: string;
         }[];
       };
-      redeem_invite_code: { Args: { p_code: string }; Returns: string };
+      redeem_invite_code: { Args: { p_code: string }; Returns: Json };
       unpair_me: { Args: Record<PropertyKey, never>; Returns: undefined };
       view_daily_snap: {
         Args: { p_snap_id: string };

@@ -124,7 +124,7 @@ describe('generateInviteCode', () => {
 
 describe('redeemInviteCode', () => {
   it('normalizes (trims + uppercases) the code before calling the RPC', async () => {
-    __rpc.mockResolvedValue({ data: 'couple-1', error: null });
+    __rpc.mockResolvedValue({ data: { ok: true, couple_id: 'couple-1' }, error: null });
     const coupleId = await redeemInviteCode('  abc123 ');
     expect(coupleId).toBe('couple-1');
     expect(__rpc).toHaveBeenCalledWith('redeem_invite_code', { p_code: 'ABC123' });
@@ -133,6 +133,11 @@ describe('redeemInviteCode', () => {
   it('throws when redemption fails', async () => {
     __rpc.mockResolvedValue({ data: null, error: { message: 'expired' } });
     await expect(redeemInviteCode('ABC123')).rejects.toMatchObject({ message: 'expired' });
+  });
+
+  it('surfaces a structured failure result as an error', async () => {
+    __rpc.mockResolvedValue({ data: { ok: false, error: 'rate_limited' }, error: null });
+    await expect(redeemInviteCode('ABC123')).rejects.toMatchObject({ message: 'rate_limited' });
   });
 });
 
