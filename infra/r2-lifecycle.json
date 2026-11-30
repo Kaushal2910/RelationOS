@@ -1,0 +1,17 @@
+{
+  "rules": [
+    {
+      "id": "memory-media-to-infrequent-access",
+      "status": "Enabled",
+      "filter": {
+        "prefix": ""
+      },
+      "transitions": [
+        {
+          "days": 90,
+          "storageClass": "INFREQUENT_ACCESS"
+        }
+      ]
+    }
+  ]
+}

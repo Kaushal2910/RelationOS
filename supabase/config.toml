@@ -81,6 +81,18 @@ enabled = true
 policy = "per_worker"
 deno_version = 2
 
+# ── Edge Functions (migration 0025) ───────────────────────────────────────────
+# storage-gc is called by pg_cron (pg_net), which has no session to attach — it
+# is authenticated by the X-Internal-Secret header instead, so JWT verification
+# must be off (the function itself returns 401 when the header is wrong).
+[functions.storage-gc]
+verify_jwt = false
+
+# delete-account acts on the CALLER, so the identity must come from a verified
+# JWT (the function never trusts a body-supplied user id).
+[functions.delete-account]
+verify_jwt = true
+
 [analytics]
 enabled = true
 port = 54327
