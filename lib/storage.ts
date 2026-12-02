@@ -122,6 +122,20 @@ export async function deleteMemoryPhoto(path: string): Promise<void> {
   if (error) throw error;
 }
 
+/*
+ * Throwaway path prefixes for "upload-before-insert" flows (PR 1.2): the
+ * memory id isn't known when photos go to Storage first, so files sit under
+ * `<owner>/ref_<unique>-<name>` until the memory row exists and the media
+ * rows reference the exact paths. Module-scoped so the monotonic counter is
+ * never called during React render.
+ */
+let uploadRefCounter = 0;
+
+export function nextUploadPathRef(): string {
+  uploadRefCounter += 1;
+  return `ref_${Date.now()}_${uploadRefCounter}`;
+}
+
 /**
  * Extract an avatar's object path from its public URL (robust, PR 1.2).
  *

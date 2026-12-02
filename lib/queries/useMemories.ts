@@ -49,10 +49,15 @@ async function fetchMemoryById(memoryId: string): Promise<Memory> {
 async function createMemory(
   scope: DataScope,
   memory: Omit<MemoryRow, 'id' | 'couple_id' | 'created_at' | 'updated_at' | 'deleted_at'>,
+  /** Explicit scope override: null forces a PERSONAL (only-me) memory. */
+  coupleIdOverride?: string | null,
 ): Promise<Memory> {
   const { data, error } = await supabase
     .from('memories')
-    .insert({ ...memory, couple_id: coupleIdForInsert(scope) })
+    .insert({
+      ...memory,
+      couple_id: coupleIdOverride === undefined ? coupleIdForInsert(scope) : coupleIdOverride,
+    })
     .select('*, place:places(*), media:memory_media(*)')
     .single();
 
@@ -191,8 +196,18 @@ export function useCreateMemory(scope: DataScope) {
 
   return useMutation({
     mutationFn: (
-      memory: Omit<MemoryRow, 'id' | 'couple_id' | 'created_at' | 'updated_at' | 'deleted_at'>,
-    ) => createMemory(scope, memory),
+      input: Omit<MemoryRow, 'id' | 'created_at' | 'updated_at' | 'deleted_at'> & {
+        /** couple_id present ⇒ explicit personal/shared choice (null = personal). */
+        couple_id?: string | null;
+      },
+    ) => {
+      const { couple_id, ...rest } = input;
+      return createMemory(
+        scope,
+        rest as Omit<MemoryRow, 'id' | 'couple_id' | 'created_at' | 'updated_at' | 'deleted_at'>,
+        couple_id, // undefined = classic solo/paired default
+      );
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: memoryKeys.byScope(scope) });
     },
@@ -226,7 +241,7 @@ export function useDeleteMemory(scope: DataScope) {
     onSuccess: (_result, id) => {
       queryClient.invalidateQueries({ queryKey: memoryKeys.byScope(scope) });
       // The detail-screen cache also drops immediately (it is keyed by id
-      // without the scope segment, so the scope key alone never hit it).
+      // without the scope segment, so byScope alone never hit it).
       queryClient.invalidateQueries({ queryKey: memoryKeys.byId(id) });
     },
   });

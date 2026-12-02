@@ -1,5 +1,5 @@
 import '../global.css';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -21,6 +21,7 @@ import { useSessionStore } from '../stores/session';
 import { useProfile } from '../lib/queries/useProfile';
 import { ErrorBoundary } from '../lib/errorBoundary';
 import { logger } from '../lib/logger';
+import { purgeCoupleScopes } from '../lib/coupleCachePurge';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -68,7 +69,15 @@ function AuthGate({ children }: { children: ReactNode }) {
     }
   }, [session, profile, profileLoading, segments, router]);
 
-  // Realtime subscription to notice partner unpairing (which nullifies current user's couple_id via migration trigger)
+  // Realtime: notice partner unpairing (the trigger nullifies this user's
+  // couple_id). The channel is created ONCE per session — the "was I paired"
+  // check reads a ref, so the subscription is NOT torn down and re-created
+  // whenever couple_id flips (PR 1.2: that churn dropped events mid-flight).
+  const profileCoupleRef = useRef(profile?.couple_id);
+  useEffect(() => {
+    profileCoupleRef.current = profile?.couple_id;
+  }, [profile?.couple_id]);
+
   useEffect(() => {
     if (!userId) return;
     const channel = supabase
@@ -82,11 +91,13 @@ function AuthGate({ children }: { children: ReactNode }) {
           filter: `id=eq.${userId}`,
         },
         (payload) => {
-          const newCoupleId = (payload.new as any).couple_id;
-          if (!newCoupleId && profile?.couple_id) {
-            // Partner unpaired! Invalidate profile & couple queries to trigger route bouncer
+          const newCoupleId = (payload.new as { couple_id: string | null }).couple_id;
+          if (!newCoupleId && profileCoupleRef.current) {
+            // Partner unpaired! Purge every couple-scoped cache (calendar,
+            // memories, wishlist, daily_snaps, couple, partner) and revalidate
+            // the profile so the route bouncer fires on fresh data.
+            purgeCoupleScopes(queryClient);
             queryClient.invalidateQueries({ queryKey: ['profile', userId] });
-            queryClient.invalidateQueries({ queryKey: ['couple'] });
           }
         },
       )
@@ -95,7 +106,7 @@ function AuthGate({ children }: { children: ReactNode }) {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [userId, profile?.couple_id]);
+  }, [userId]);
 
   return <>{children}</>;
 }

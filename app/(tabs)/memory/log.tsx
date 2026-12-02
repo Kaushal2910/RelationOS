@@ -16,13 +16,16 @@ import {
   useUpdateMemory,
   useMemoryById,
   insertMemoryMedia,
+  removeUploadedMemoryPhotos,
   memoryKeys,
 } from '../../../lib/queries/useMemories';
 import { useWishlistForUser } from '../../../lib/queries/useWishlist';
+import { usePartnerProfile } from '../../../lib/queries/useProfile';
 import { useSessionStore } from '../../../stores/session';
 import { useDataScope } from '../../../lib/dataScope';
-import { uploadMemoryPhoto, getSignedMemoryUrls } from '../../../lib/storage';
+import { uploadMemoryPhoto, getSignedMemoryUrls, nextUploadPathRef } from '../../../lib/storage';
 import { resizeIfNeeded } from '../../../lib/imageResize';
+import { supabase } from '../../../lib/supabase';
 import { logger } from '../../../lib/logger';
 import type { MemoryMediaRow } from '../../../lib/database.types';
 
@@ -73,7 +76,7 @@ export default function LogMemoryScreen() {
   );
 
   const { data: wishlist } = useWishlistForUser(userId);
-  const { mutate: createMemory, isPending: isSavingMemory } = useCreateMemory(scope);
+  const { mutateAsync: createMemoryAsync, isPending: isSavingMemory } = useCreateMemory(scope);
   const { mutate: updateMemory, isPending: isUpdatingMemory } = useUpdateMemory(scope);
 
   const [images, setImages] = useState<string[]>([]);
@@ -82,6 +85,17 @@ export default function LogMemoryScreen() {
   // Existing photos in edit mode (signed URLs keyed by storage path).
   const [existingSigned, setExistingSigned] = useState<Map<string, string>>(new Map());
   const existingMedia: MemoryMediaRow[] = existing?.media ?? [];
+
+  // ── Personal vs shared memory (PR 1.2): when paired, every new memory is
+  // either "Shared with partner" (couple_id set) or "Personal (only me)"
+  // (couple_id null). Edit mode follows the loaded row until toggled.
+  const { data: partner } = usePartnerProfile(userId, scope.coupleId);
+  const [shareChoice, setShareChoice] = useState<'partner' | 'personal' | undefined>(undefined);
+  const effectiveShare: 'partner' | 'personal' = isEdit
+    ? existing?.couple_id
+      ? 'partner'
+      : 'personal'
+    : (shareChoice ?? (scope.coupleId ? 'partner' : 'personal'));
 
   const {
     control,
@@ -132,6 +146,7 @@ export default function LogMemoryScreen() {
     setImages((prev) => prev.filter((_, i) => i !== index));
   };
 
+  /** Upload the picked photos to Storage and attach them via query layer. */
   const uploadNewImages = async (memoryRowId: string, startPos: number, ownerId: string) => {
     for (let i = 0; i < images.length; i++) {
       const uri = images[i];
@@ -196,25 +211,65 @@ export default function LogMemoryScreen() {
         return;
       }
 
-      // ── Create path ───────────────────────────────────────────────────
-      const memory = await new Promise<any>((resolve, reject) => {
-        createMemory(
-          {
-            created_by: userId,
-            title: values.title,
-            note: values.note,
-            memory_date: values.memory_date,
-            calendar_item_id: null,
-            place_id: values.place_id,
-          },
-          {
-            onSuccess: (data) => resolve(data),
-            onError: (err) => reject(err),
-          },
-        );
-      });
+      // ── Create path ────────────────────────────────────────────────
+      // Photos go to Storage FIRST (the memory id isn't known yet — the
+      // path prefix is a throwaway ref), then the memory row, then the
+      // media rows. If any DB step fails, `catch` best-effort removes the
+      // uploaded files (and a just-created empty memory): no empty memories,
+      // no orphan Storage objects.
+      const ownerId = scope.coupleId ?? userId;
+      // Throwaway path prefix (never a memory id): generated in lib/storage.
+      const pathRef = nextUploadPathRef();
 
-      await uploadNewImages(memory.id, 0, scope.coupleId ?? userId);
+      const uploadedPaths: string[] = [];
+      for (let i = 0; i < images.length; i++) {
+        const uri = images[i];
+        const name = uri.split('/').pop() || `photo_${i}.jpg`;
+        const path = await uploadMemoryPhoto(ownerId, pathRef, {
+          uri,
+          name,
+          type: 'image/jpeg',
+        });
+        uploadedPaths.push(path);
+      }
+
+      const coupleForThisMemory = effectiveShare === 'partner' ? (scope.coupleId ?? null) : null;
+      let createdMemoryId: string | null = null;
+      try {
+        const created = await createMemoryAsync({
+          created_by: userId,
+          title: values.title,
+          note: values.note,
+          memory_date: values.memory_date,
+          calendar_item_id: null,
+          place_id: values.place_id,
+          couple_id: coupleForThisMemory,
+        });
+        createdMemoryId = created.id;
+
+        for (let i = 0; i < uploadedPaths.length; i++) {
+          await insertMemoryMedia({
+            memoryId: created.id,
+            url: uploadedPaths[i],
+            position: i,
+          });
+        }
+      } catch (dbErr) {
+        // Best-effort rollback: filed photos + any empty memory row.
+        await removeUploadedMemoryPhotos(uploadedPaths);
+        if (createdMemoryId) {
+          await supabase
+            .from('memories')
+            .update({ deleted_at: new Date().toISOString() })
+            .eq('id', createdMemoryId)
+            .then(
+              () => {},
+              () => {},
+            );
+        }
+        throw dbErr;
+      }
+
       router.back();
     } catch (err: any) {
       logger.error('[log-memory] Failed', err);
@@ -259,6 +314,57 @@ export default function LogMemoryScreen() {
             />
           )}
         />
+
+        {/* Shared vs Personal visibility toggle (paired users only) */}
+        {scope.coupleId && (
+          <View className="mb-base">
+            <Text className="mb-xs font-inter-medium text-label text-text-muted">Visibility</Text>
+            <View className="flex-row gap-sm">
+              <Pressable
+                onPress={() => setShareChoice('partner')}
+                accessibilityRole="button"
+                accessibilityState={{ selected: effectiveShare === 'partner' }}
+                className={[
+                  'min-h-[44px] flex-1 justify-center rounded-lg border px-sm',
+                  effectiveShare === 'partner'
+                    ? 'border-primary bg-primary-soft'
+                    : 'border-border bg-surface',
+                ].join(' ')}
+              >
+                <Text
+                  className={
+                    effectiveShare === 'partner'
+                      ? 'font-inter-semibold text-caption text-primary'
+                      : 'font-inter text-caption text-text-muted'
+                  }
+                >
+                  Shared with {partner?.display_name?.split(' ')[0] ?? 'partner'}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setShareChoice('personal')}
+                accessibilityRole="button"
+                accessibilityState={{ selected: effectiveShare === 'personal' }}
+                className={[
+                  'min-h-[44px] flex-1 justify-center rounded-lg border px-sm',
+                  effectiveShare === 'personal'
+                    ? 'border-primary bg-primary-soft'
+                    : 'border-border bg-surface',
+                ].join(' ')}
+              >
+                <Text
+                  className={
+                    effectiveShare === 'personal'
+                      ? 'font-inter-semibold text-caption text-primary'
+                      : 'font-inter text-caption text-text-muted'
+                  }
+                >
+                  Personal (only me)
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
 
         <Controller
           control={control}

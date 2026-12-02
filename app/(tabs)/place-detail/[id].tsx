@@ -127,9 +127,10 @@ export default function PlaceDetailScreen() {
   // ── Action handlers ──────────────────────────────────────────────────────
   const handleDirections = () => {
     if (place.lat && place.lng) {
-      const label = encodeURIComponent(place.name);
+      // `destination=` takes coords directly; `destination_place_id=` required a
+      // Google Places id (it used to receive the NAME, producing broken maps).
       Linking.openURL(
-        `https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lng}&destination_place_id=${label}`,
+        `https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lng}`,
       );
     } else {
       const query = encodeURIComponent(

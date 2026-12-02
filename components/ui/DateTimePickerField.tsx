@@ -20,7 +20,7 @@ export function DateTimePickerField({
   onChange,
   error,
 }: DateTimePickerFieldProps) {
-  const { tokens } = useTheme();
+  const { tokens, scheme } = useTheme();
   const [show, setShow] = useState(false);
 
   const handlePickerChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
@@ -36,7 +36,9 @@ export function DateTimePickerField({
   const formattedValue = mode === 'date' ? format(value, 'yyyy-MM-dd') : format(value, 'HH:mm');
 
   const Icon = mode === 'date' ? Calendar : Clock;
-  const isDark = tokens.surface !== '#fff8f7'; // simple dark mode heuristic from theme
+  // Real resolved scheme from the theme (the old string-match heuristic broke
+  // when light tokens changed), PR 1.2.
+  const isDark = scheme === 'dark';
 
   return (
     <View className="mb-base w-full">

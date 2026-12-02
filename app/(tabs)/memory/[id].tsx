@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react';
-import { View, Text, ScrollView, Alert, ActivityIndicator, Pressable } from 'react-native';
+import {
+  View,
+  Text,
+  ScrollView,
+  Alert,
+  ActivityIndicator,
+  Pressable,
+  FlatList,
+  useWindowDimensions,
+} from 'react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,6 +43,8 @@ export default function MemoryDetailScreen() {
   const { data: partner } = usePartnerProfile(scope.userId, scope.coupleId);
   const [urls, setUrls] = useState<Map<string, string>>(new Map());
   const [addingPhotos, setAddingPhotos] = useState(false);
+  const [photoPage, setPhotoPage] = useState(0);
+  const { width: windowWidth } = useWindowDimensions();
 
   // A memory is private when it has no couple_id. Only its creator sees the
   // share control (RLS hides private rows from the partner entirely).
@@ -161,26 +172,48 @@ export default function MemoryDetailScreen() {
         className="flex-1 bg-bg"
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
       >
-        {/* Photo carousel/header */}
-        <View className="bg-surface-variant h-64 flex-row">
-          {memory.media.map((m) => {
-            const signedUrl = urls.get(m.url);
-            if (!signedUrl) return null;
-            return (
-              <Image
-                key={m.id}
-                source={{ uri: signedUrl }}
-                style={{ flex: 1, height: '100%' }}
-                contentFit="cover"
-              />
-            );
-          })}
-          {memory.media.length === 0 && (
-            <View className="h-full flex-1 items-center justify-center bg-surface-alt">
-              <Text className="font-sans text-caption text-text-subtle">No Photos</Text>
-            </View>
-          )}
-        </View>
+        {/* Photo carousel — horizontal paging FlatList + "1 / N" indicator
+            (the old flex-row squeezed every photo into one screen width). */}
+        {memory.media.length > 0 ? (
+          <View className="h-64 w-full">
+            <FlatList
+              data={memory.media}
+              horizontal
+              pagingEnabled
+              keyExtractor={(item) => item.id}
+              showsHorizontalScrollIndicator={false}
+              onMomentumScrollEnd={(event) => {
+                const w = event.nativeEvent.layoutMeasurement.width;
+                setPhotoPage(
+                  Math.min(
+                    memory.media.length - 1,
+                    Math.max(0, Math.round(event.nativeEvent.contentOffset.x / w)),
+                  ),
+                );
+              }}
+              renderItem={({ item }) => (
+                <View className="h-full" style={{ width: windowWidth }}>
+                  <Image
+                    source={{ uri: urls.get(item.url) }}
+                    style={{ width: windowWidth, height: '100%' }}
+                    contentFit="cover"
+                  />
+                </View>
+              )}
+            />
+            {memory.media.length > 1 && (
+              <View className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-sm py-0.5">
+                <Text className="font-inter text-caption text-white">
+                  {photoPage + 1} / {memory.media.length}
+                </Text>
+              </View>
+            )}
+          </View>
+        ) : (
+          <View className="h-16 items-center justify-center bg-surface-alt">
+            <Text className="font-sans text-caption text-text-subtle">No Photos</Text>
+          </View>
+        )}
 
         <View className="p-base">
           <Text className="font-inter-semibold text-caption uppercase tracking-wider text-primary">

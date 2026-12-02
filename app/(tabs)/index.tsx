@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, Modal } from 'react-native';
+import { View, Text, Pressable, ScrollView, Alert, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -30,6 +30,7 @@ import { getSignedMemoryUrl } from '../../lib/storage';
 import { differenceInDays, parseISO, format } from 'date-fns';
 import { logger } from '../../lib/logger';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { SnapViewer } from '../../components/snap/SnapViewer';
 
 /**
  * Stitch-inspired Home/Dashboard Screen.
@@ -227,36 +228,14 @@ export default function DashboardScreen() {
 
   return (
     <View className="flex-1 bg-bg">
-      {/* Modal for viewing snap */}
-      <Modal visible={!!viewingSnap} transparent animationType="fade">
-        <View className="flex-1 items-center justify-center bg-black p-base">
-          {viewingSnap?.signedUrl ? (
-            <View className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl">
-              <Image
-                source={{ uri: viewingSnap.signedUrl }}
-                style={{ width: '100%', height: '100%' }}
-                contentFit="cover"
-              />
-              {viewingSnap.caption && (
-                <View className="absolute bottom-base left-base right-base rounded-xl bg-black/60 p-base">
-                  <Text className="font-inter text-center italic text-white">
-                    &quot;{viewingSnap.caption}&quot;
-                  </Text>
-                </View>
-              )}
-            </View>
-          ) : (
-            <ActivityIndicator size="large" color="#ffffff" />
-          )}
-
-          <Pressable
-            onPress={() => setViewingSnap(null)}
-            className="mt-xl rounded-full border border-white/20 bg-white/20 px-xl py-md active:opacity-80"
-          >
-            <Text className="font-inter-semibold text-body text-white">Close Snap</Text>
-          </Pressable>
+      {/* Snap viewer — mounted ONLY while a snap is open: the screen-capture
+          shield lives strictly inside SnapViewer, and expo-image fetches the
+          60s-signed URL with cachePolicy="none" so nothing lands on disk. */}
+      {viewingSnap ? (
+        <View className="z-50" style={StyleSheet.absoluteFill}>
+          <SnapViewer snap={viewingSnap} onClose={() => setViewingSnap(null)} />
         </View>
-      </Modal>
+      ) : null}
 
       {/* Skeleton-first: the ScrollView mounts immediately and each section
           renders its own skeleton while its query resolves (no all-queries

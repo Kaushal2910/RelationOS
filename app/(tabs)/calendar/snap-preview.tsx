@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, ScrollView, Alert, Animated } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,6 +31,15 @@ export default function SnapPreviewScreen() {
   // Lazy state init: created once, safe to read during render.
   const [fadeAnim] = useState(() => new Animated.Value(0));
   const [scaleAnim] = useState(() => new Animated.Value(0.5));
+  // Success overlay's delayed back-navigation timer — cleared on unmount so
+  // a fast dismiss can't call router.back() from a dead screen (PR 1.2).
+  const navigateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (navigateTimer.current) clearTimeout(navigateTimer.current);
+    };
+  }, []);
 
   const handleSend = async () => {
     if (!uri || !userId || !coupleId) {
@@ -75,12 +84,14 @@ export default function SnapPreviewScreen() {
             }),
           ]).start();
 
-          setTimeout(() => {
+          // Clear any prior timer before scheduling the delayed bounce-back.
+          navigateTimer.current = setTimeout(() => {
             Animated.timing(fadeAnim, {
               toValue: 0,
               duration: 250,
               useNativeDriver: true,
             }).start(() => {
+              navigateTimer.current = null;
               router.back();
             });
           }, 1500);
