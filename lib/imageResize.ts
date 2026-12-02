@@ -2,16 +2,22 @@ import { Image } from 'react-native';
 import * as ImageManipulator from 'expo-image-manipulator';
 
 /**
- * Downscale picked photos before upload (cost hardening, 2026-08-09).
- * A 12MP camera photo is ~3-6MB; resizing to <=1600px + JPEG 0.8 makes it
- * ~200-400KB — a 10-15x cut in storage AND egress. `quality: 0.8` is kept to
- * match the existing picker settings.
+ * Photo re-encode before upload (PR 1.2).
  *
- * Best-effort by design: if the size can't be read (web, exotic URI) or the
- * manipulator fails, the ORIGINAL uri is returned so the user flow never
- * blocks on resizing. Small images are never upscaled.
+ * Every uploaded photo is ALWAYS re-encoded through
+ * `ImageManipulator.manipulateAsync` (JPEG, quality 0.8): re-encoding is the
+ * only reliable way to strip EXIF metadata — including GPS coordinates and
+ * camera identifiers — so memories and Daily Snaps never leak the uploader's
+ * location to their partner.
+ *
+ * Budget math: a 12MP camera photo is ~3-6MB; ≤1600px + JPEG 0.8 lands at
+ * ~150-400KB (10-15x cut), well under the 10MB bucket limit and cheaper on
+ * storage/egress. Avatars use a 512px cap. Best-effort by design: on any
+ * failure the ORIGINAL uri is returned so the flow never blocks; small
+ * images still get re-encoded (EXIF) but never upscaled.
  */
 const DEFAULT_MAX_DIM = 1600;
+export const AVATAR_MAX_DIM = 512;
 
 function getImageSize(uri: string): Promise<{ width: number; height: number }> {
   return new Promise((resolve, reject) => {
@@ -26,16 +32,19 @@ export async function resizeIfNeeded(
   const maxDim = opts.maxDim ?? DEFAULT_MAX_DIM;
   try {
     const { width, height } = await getImageSize(uri);
-    if (width <= maxDim && height <= maxDim) return uri;
-
-    // Preserve aspect ratio; scale down the longer edge only.
-    const resize = width >= height ? { width: maxDim } : { height: maxDim };
-    const result = await ImageManipulator.manipulateAsync(uri, [{ resize }], {
+    const actions = [];
+    if (width > maxDim || height > maxDim) {
+      // Downscale: scale down the longer edge only, preserve aspect ratio.
+      if (width >= height) actions.push({ resize: { width: maxDim } });
+      else actions.push({ resize: { height: maxDim } });
+    }
+    // No resize action = still re-encoded ⇒ EXIF stripped either way.
+    const result = await ImageManipulator.manipulateAsync(uri, actions, {
       compress: opts.quality ?? 0.8,
       format: ImageManipulator.SaveFormat.JPEG,
     });
     return result.uri;
   } catch {
-    return uri; // resizing is a bonus, never a blocker
+    return uri; // re-encoding is a bonus, never a blocker
   }
 }

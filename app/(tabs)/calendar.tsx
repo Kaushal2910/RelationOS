@@ -2,40 +2,14 @@ import { useState, useMemo, useCallback } from 'react';
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { applyScope, useDataScope } from '../../lib/dataScope';
+import { useDataScope } from '../../lib/dataScope';
 import { useCalendarMonth, CalendarItem } from '../../lib/queries/useCalendar';
-import { useMemoriesByDate, Memory } from '../../lib/queries/useMemories';
+import { useMemoriesByDate, useMemoriesByMonth, Memory } from '../../lib/queries/useMemories';
 import { useTheme } from '../../theme/useTheme';
 import { CalendarGrid } from '../../components/calendar/CalendarGrid';
 import { AgendaList } from '../../components/calendar/AgendaList';
 import { NostalgiaCard } from '../../components/calendar/NostalgiaCard';
 import { format, startOfMonth, endOfMonth, addMonths, isSameDay, parseISO } from 'date-fns';
-
-// Create a query hook to load all memories in the current month range (added inline/reusing standard logic)
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '../../lib/supabase';
-import type { DataScope } from '../../lib/dataScope';
-import { scopeKey } from '../../lib/scope';
-
-function useMemoriesMonth(scope: DataScope, monthStart: string, monthEnd: string) {
-  return useQuery({
-    queryKey: ['memories', scopeKey(scope), 'month', monthStart, monthEnd],
-    queryFn: async () => {
-      const { data, error } = await applyScope(
-        supabase.from('memories').select('*, place:places(*), media:memory_media(*)'),
-        scope,
-      )
-        .gte('memory_date', monthStart)
-        .lte('memory_date', monthEnd)
-        .is('deleted_at', null)
-        .order('memory_date', { ascending: true });
-      if (error) throw error;
-      return (data ?? []) as Memory[];
-    },
-    staleTime: 60_000,
-    enabled: !!scope.userId,
-  });
-}
 
 /**
  * Calendar screen with monthly grid (always pinned at top) and scrollable agenda view.
@@ -69,7 +43,7 @@ export default function CalendarScreen() {
   );
 
   // Memories for the whole month to show dots on calendar
-  const { data: monthMemories } = useMemoriesMonth(
+  const { data: monthMemories } = useMemoriesByMonth(
     scope,
     format(monthStart, 'yyyy-MM-dd'),
     format(monthEnd, 'yyyy-MM-dd'),

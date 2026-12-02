@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
+import { purgeCoupleScopes } from '../coupleCachePurge';
 import type { Profile } from '../../types/profile';
 import type { CoupleRow } from '../database.types';
 
@@ -33,6 +34,14 @@ interface UpdateProfileInput {
   avatarUrl?: string;
   /** When true, stamps onboarded_at=now (marks profile setup complete). */
   completeOnboarding?: boolean;
+  /** 18+ verified birth date (YYYY-MM-DD) — written together with consent stamps. */
+  birthDate?: string;
+  /** Consent timestamps (age 18+, terms, privacy) written together. */
+  consent?: {
+    ageVerifiedAt: string;
+    termsAcceptedAt: string;
+    privacyAcceptedAt: string;
+  };
 }
 
 /** Updates the current user's profile; invalidates the cached profile on success. */
@@ -44,12 +53,24 @@ export function useUpdateProfile(userId: string | undefined) {
       city,
       avatarUrl,
       completeOnboarding,
+      birthDate,
+      consent,
     }: UpdateProfileInput) => {
       const updates = {
         display_name: displayName,
         city,
         ...(avatarUrl ? { avatar_url: avatarUrl } : {}),
         ...(completeOnboarding ? { onboarded_at: new Date().toISOString() } : {}),
+        ...(birthDate ? { birth_date: birthDate } : {}),
+        // 0023's trigger stamps age_verified_at server-side as a backstop;
+        // we write it explicitly so the app never relies on trigger ordering.
+        ...(consent
+          ? {
+              age_verified_at: consent.ageVerifiedAt,
+              terms_accepted_at: consent.termsAcceptedAt,
+              privacy_accepted_at: consent.privacyAcceptedAt,
+            }
+          : {}),
       };
       const { error } = await supabase
         .from('profiles')
@@ -129,6 +150,8 @@ export function useUnpair(userId: string | undefined) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: profileKeys.me(userId) });
       qc.invalidateQueries({ queryKey: ['profile', userId] });
+      // Unpair invalidates EVERY couple-scoped segment — see lib/coupleCachePurge.
+      purgeCoupleScopes(qc);
     },
   });
 }

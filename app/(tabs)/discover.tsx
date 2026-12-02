@@ -1,67 +1,59 @@
-import { useEffect } from 'react';
-import { Text, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Locate } from 'lucide-react-native';
+import { useTheme } from '../../theme/useTheme';
+import * as Location from 'expo-location';
 import { DeckStack } from '../../components/discovery/DeckStack';
 import { MatchOverlay } from '../../components/discovery/MatchOverlay';
-import { useSessionStore } from '../../stores/session';
-import { useProfile } from '../../lib/queries/useProfile';
 import { useDiscoveryStore } from '../../stores/discovery';
-import { supabase } from '../../lib/supabase';
-import type { Place } from '../../types/place';
 
 /**
  * Discover screen. Swipe deck with 1-card-at-a-time drag, like/pass, and
- * 3-card stack depth. An auto-playing gesture hint teaches new users how to
- * swipe (the deck itself has no visible buttons — the gesture is the UI).
- * Subscribes to wishlist Realtime so we detect mutual matches and show the
- * MatchOverlay.
+ * a 3-card stack depth.
+ *
+ * The wishlist-INSERT Realtime subscription (mutual match detection) lives at
+ * `(tabs)/_layout.tsx` so matches surface from any tab; this screen only
+ * renders the deck + MatchOverlay.
+ *
+ * GPS is strictly opt-in: `requestForegroundPermissionsAsync` fires only on
+ * an explicit "Use my location" tap, coords are cached in the discovery
+ * store (no refetch on tab switches), and declining just keeps the city
+ * filter — no nagging.
  */
 export default function DiscoverScreen() {
   const insets = useSafeAreaInsets();
-  const userId = useSessionStore((s) => s.session?.user.id);
-  const { data: profile } = useProfile(userId);
-  const coupleId = profile?.couple_id;
-  const setPendingMatch = useDiscoveryStore((s) => s.setPendingMatch);
+  const gps = useDiscoveryStore((s) => s.gps);
+  const setGps = useDiscoveryStore((s) => s.setGps);
+  const [locating, setLocating] = useState(false);
+  const { tokens } = useTheme();
 
-  // Realtime: listen for new wishlist rows → show match overlay.
-  useEffect(() => {
-    if (!coupleId) return;
+  const handleUseLocation = async () => {
+    if (locating) return;
+    setLocating(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        setGps(null);
+        Alert.alert(
+          'Location off',
+          "No problem — we'll keep using your city. You can change filters anytime.",
+        );
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      setGps({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+    } catch {
+      setGps(null);
+      Alert.alert('Location unavailable', 'Falling back to your city for now.');
+    } finally {
+      setLocating(false);
+    }
+  };
 
-    const channel = supabase
-      .channel(`match-alerts-${coupleId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'wishlist',
-          filter: `couple_id=eq.${coupleId}`,
-        },
-        (payload) => {
-          // Personal like rows (couple_id null, migration 0015) are not
-          // matches — only celebrate genuine mutual matches.
-          const newRow = payload.new as { place_id: string; couple_id: string | null };
-          if (!newRow.couple_id) return;
-
-          const placeId = newRow.place_id;
-          supabase
-            .from('places')
-            .select('*')
-            .eq('id', placeId)
-            .single()
-            .then(({ data: place }) => {
-              if (place) {
-                setPendingMatch({ place: place as Place, coupleId: coupleId as string });
-              }
-            });
-        },
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [coupleId, setPendingMatch]);
+  const clearLocation = () => setGps(null);
 
   return (
     <View className="flex-1 bg-bg" style={{ paddingTop: insets.top }}>
@@ -73,6 +65,27 @@ export default function DiscoverScreen() {
             Swipe to find your next date spot
           </Text>
         </View>
+        {/* Optional GPS: opt-in, cached, smooth fallback to city */}
+        <Pressable
+          onPress={gps ? clearLocation : handleUseLocation}
+          disabled={locating}
+          accessibilityRole="button"
+          accessibilityLabel={gps ? 'Clear location' : 'Use my location'}
+          className={[
+            'min-h-[40px] flex-row items-center justify-center gap-xs rounded-pill border px-md',
+            gps ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
+          ].join(' ')}
+        >
+          <Locate size={16} color={gps ? tokens.primary : tokens.textMuted} />
+          <Text
+            className={[
+              'font-inter-medium text-caption',
+              gps ? 'text-primary' : 'text-text-muted',
+            ].join(' ')}
+          >
+            {locating ? 'Locating…' : gps ? 'Using location' : 'Use my location'}
+          </Text>
+        </Pressable>
       </View>
 
       {/* Deck */}

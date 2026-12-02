@@ -2,6 +2,7 @@ import { View, Text, Pressable } from 'react-native';
 import {
   format,
   startOfWeek,
+  endOfWeek,
   addDays,
   isSameDay,
   isSameMonth,
@@ -37,7 +38,9 @@ export function CalendarGrid({
   const monthStart = startOfMonth(month);
   const monthEnd = endOfMonth(month);
   const startDate = startOfWeek(monthStart);
-  const endDate = endOfMonth(monthEnd);
+  // Full trailing week too — the old endOfMonth bound chopped the last row
+  // whenever the month ended mid-week (PR 1.2).
+  const endDate = endOfWeek(monthEnd);
 
   const days = [];
   let day = startDate;

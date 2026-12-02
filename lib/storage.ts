@@ -122,6 +122,48 @@ export async function deleteMemoryPhoto(path: string): Promise<void> {
   if (error) throw error;
 }
 
+/*
+ * Throwaway path prefixes for "upload-before-insert" flows (PR 1.2): the
+ * memory id isn't known when photos go to Storage first, so files sit under
+ * `<owner>/ref_<unique>-<name>` until the memory row exists and the media
+ * rows reference the exact paths. Module-scoped so the monotonic counter is
+ * never called during React render.
+ */
+let uploadRefCounter = 0;
+
+export function nextUploadPathRef(): string {
+  uploadRefCounter += 1;
+  return `ref_${Date.now()}_${uploadRefCounter}`;
+}
+
+/**
+ * Extract an avatar's object path from its public URL (robust, PR 1.2).
+ *
+ * Uses URL parsing (with a graceful string fallback because RN's global URL
+ * needs the polyfill bootstrapped) instead of the brittle
+ * split/join string-surgery the edit-profile screen used. Returns null for
+ * external/social avatar URLs or any URL not under this user's folder —
+ * deleting another user's avatar object must never happen.
+ */
+export function avatarPathFromUrl(
+  avatarUrl: string | null | undefined,
+  userId: string | null | undefined,
+): string | null {
+  if (!avatarUrl || !userId) return null;
+  const marker = '/storage/v1/object/public/avatars/';
+  let path: string | null = null;
+  try {
+    const url = new URL(avatarUrl);
+    path = url.pathname; // e.g. /storage/v1/object/public/avatars/<uid>/...
+  } catch {
+    const idx = avatarUrl.indexOf(marker);
+    if (idx !== -1) path = avatarUrl.slice(idx + 1);
+  }
+  if (!path) return null;
+  const objectPath = decodeURIComponent(path.startsWith('/') ? path.slice(1) : path);
+  return objectPath.startsWith(`${userId}/`) ? objectPath : null;
+}
+
 /**
  * Sign multiple memory-media paths in ONE round trip with the native
  * `createSignedUrls(paths, ttl)` call. Storage enforces object RLS per path,

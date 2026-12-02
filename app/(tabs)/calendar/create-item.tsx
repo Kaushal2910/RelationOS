@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { View, Text, ScrollView, Pressable } from 'react-native';
+import { Alert, View, Text, ScrollView, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useForm, Controller } from 'react-hook-form';
@@ -93,6 +93,8 @@ export default function CreateCalendarItemScreen() {
       },
       {
         onSuccess: () => router.back(),
+        onError: (createErr) =>
+          Alert.alert('Could not save plan', createErr.message || 'Check your connection.'),
       },
     );
   };

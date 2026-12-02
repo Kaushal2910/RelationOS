@@ -23,11 +23,11 @@ import {
 } from 'lucide-react-native';
 import * as Location from 'expo-location';
 import { useTheme } from '../../../theme/useTheme';
-import { supabase } from '../../../lib/supabase';
 import { useSessionStore } from '../../../stores/session';
 import { useDataScope } from '../../../lib/dataScope';
-import type { Place } from '../../../types/place';
+import { usePlaceById, usePlaceImages, useMarkWishlistDone } from '../../../lib/queries/usePlace';
 import { priceLevelToRupees } from '../../../types/place';
+
 import { ImagePlaceholder } from '../../../components/ui/ImagePlaceholder';
 
 export default function PlaceDetailScreen() {
@@ -39,51 +39,16 @@ export default function PlaceDetailScreen() {
   const { width: screenWidth } = useWindowDimensions();
 
   const scope = useDataScope();
-  const [place, setPlace] = useState<Place | null>(null);
-  const [images, setImages] = useState<string[]>([]);
+  // Query-layer data: TanStack caches place/detail per id (no per-mount fetch).
+  const { data: place, isLoading: isLoadingPlace, isError: isPlaceError } = usePlaceById(id);
+  const { data: imagesData, isLoading: isLoadingImages } = usePlaceImages(id, place?.cover_url);
+  const markWishlistDone = useMarkWishlistDone(scope);
+
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isError, setIsError] = useState(false);
   const [distanceKm, setDistanceKm] = useState<number | null>(null);
-
-  useEffect(() => {
-    let mounted = true;
-    async function load() {
-      setIsLoading(true);
-      try {
-        const { data: placeData, error: placeError } = await supabase
-          .from('places')
-          .select('*')
-          .eq('id', id)
-          .single();
-
-        if (placeError) throw placeError;
-        if (!mounted) return;
-        const p = placeData as Place;
-        setPlace(p);
-
-        const { data: imagesData } = await supabase
-          .from('place_images')
-          .select('url')
-          .eq('place_id', id)
-          .order('position', { ascending: true });
-
-        const urls = (imagesData ?? []).map((img: { url: string }) => img.url);
-        if (p.cover_url && !urls.includes(p.cover_url)) {
-          urls.unshift(p.cover_url);
-        }
-        if (mounted) setImages(urls);
-      } catch {
-        if (mounted) setIsError(true);
-      } finally {
-        if (mounted) setIsLoading(false);
-      }
-    }
-    load();
-    return () => {
-      mounted = false;
-    };
-  }, [id]);
+  const images = imagesData ?? [];
+  const isLoading = isLoadingPlace || isLoadingImages;
+  const isError = isPlaceError && !place;
 
   // Real distance from the device to the place (only when permission was
   // already granted — never fabricated, and never prompts for location).
@@ -162,9 +127,10 @@ export default function PlaceDetailScreen() {
   // ── Action handlers ──────────────────────────────────────────────────────
   const handleDirections = () => {
     if (place.lat && place.lng) {
-      const label = encodeURIComponent(place.name);
+      // `destination=` takes coords directly; `destination_place_id=` required a
+      // Google Places id (it used to receive the NAME, producing broken maps).
       Linking.openURL(
-        `https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lng}&destination_place_id=${label}`,
+        `https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lng}`,
       );
     } else {
       const query = encodeURIComponent(
@@ -205,18 +171,8 @@ export default function PlaceDetailScreen() {
   const handleMarkAsDone = async () => {
     if (!userId || !place.id) return;
     try {
-      let query = supabase
-        .from('wishlist')
-        .update({ status: 'done' })
-        .eq('place_id', place.id)
-        .select('id');
-      // Scope the update: shared wishlist when paired, personal likes solo.
-      query = scope.coupleId
-        ? query.eq('couple_id', scope.coupleId)
-        : query.eq('created_by', userId);
-      const { data, error } = await query;
-      if (error) throw error;
-      if (!data || data.length === 0) {
+      const updated = await markWishlistDone.mutateAsync({ placeId: place.id });
+      if (!updated) {
         Alert.alert(
           'Not on your wishlist',
           'Like this spot on Discover first — then you can mark it as done here.',

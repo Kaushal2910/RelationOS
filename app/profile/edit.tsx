@@ -16,10 +16,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../theme/useTheme';
 import { useSessionStore } from '../../stores/session';
 import { useProfile, useUpdateProfile } from '../../lib/queries/useProfile';
-import { uploadAvatar } from '../../lib/storage';
-import { resizeIfNeeded } from '../../lib/imageResize';
+import { uploadAvatar, avatarPathFromUrl } from '../../lib/storage';
+import { resizeIfNeeded, AVATAR_MAX_DIM } from '../../lib/imageResize';
 import { supabase } from '../../lib/supabase';
-import { ENV } from '../../lib/env';
 import { logger } from '../../lib/logger';
 
 /**
@@ -71,24 +70,18 @@ export default function EditProfileScreen() {
     try {
       let finalAvatarUrl = avatarUrl;
 
-      // Compute the current avatar's object path first (removed only AFTER the
-      // profile update succeeds — deleting it early would leave the profile
-      // pointing at a dead URL if the update fails).
-      let oldAvatarPath: string | null = null;
-      if (avatarUrl) {
-        const marker = `${ENV.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/`;
-        const idx = avatarUrl.indexOf(marker);
-        if (idx !== -1 && userId) {
-          const p = avatarUrl.slice(idx + marker.length);
-          if (p.startsWith(userId)) oldAvatarPath = p;
-        }
-      }
+      // Compute the current avatar's object path via the URL parser in
+      // lib/storage (never string-surgery in the screen, and never a path
+      // outside this user's folder); removed only AFTER the profile update
+      // succeeds — deleting early would leave the profile pointing at a dead
+      // URL if the update fails.
+      const oldAvatarPath = avatarPathFromUrl(avatarUrl, userId);
 
-      // If a new local photo is selected, upload it (downscaled to <=800px
-      // for avatars — cost hardening; old avatar files are removed best-effort
-      // so avatar churn doesn't orphan files in the public bucket).
+      // If a new local photo is selected, upload it: resized to <=512px and
+      // re-encoded (EXIF stripped); old avatar files are removed best-effort
+      // so avatar churn doesn't orphan files in the public bucket.
       if (localPhotoUri && userId) {
-        const resizedUri = await resizeIfNeeded(localPhotoUri, { maxDim: 800 });
+        const resizedUri = await resizeIfNeeded(localPhotoUri, { maxDim: AVATAR_MAX_DIM });
         const name = localPhotoUri.split('/').pop() || 'avatar.jpg';
         finalAvatarUrl = await uploadAvatar(userId, {
           uri: resizedUri,
