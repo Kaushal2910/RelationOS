@@ -22,6 +22,12 @@ import { useProfile } from '../lib/queries/useProfile';
 import { ErrorBoundary } from '../lib/errorBoundary';
 import { logger } from '../lib/logger';
 import { purgeCoupleScopes } from '../lib/coupleCachePurge';
+import * as Notifications from 'expo-notifications';
+import {
+  ensureNotificationHandler,
+  getNotificationRoute,
+  registerForPushNotificationsAsync,
+} from '../lib/notifications';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -108,7 +114,56 @@ function AuthGate({ children }: { children: ReactNode }) {
     };
   }, [userId]);
 
-  return <>{children}</>;
+  return (
+    <>
+      <PushNotifications userId={userId} />
+      {children}
+    </>
+  );
+}
+
+/**
+ * Push plumbing that needs an authenticated session (migration 0026):
+ *  - registers the device token once per signed-in user (non-blocking — a denied
+ *    permission or an emulator simply means no pushes, never a blocked UI);
+ *  - routes a notification tap (foreground/background listener AND the response
+ *    that cold-started the app) through the route allowlist in lib/notifications.
+ */
+function PushNotifications({ userId }: { userId: string | undefined }) {
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!userId) return;
+    // Fire-and-forget: registration must never delay the first paint.
+    void registerForPushNotificationsAsync();
+  }, [userId]);
+
+  // Shared across effect re-runs so a cold-start response is not navigated to twice.
+  const handledNotificationId = useRef<string | null>(null);
+
+  useEffect(() => {
+    ensureNotificationHandler();
+
+    const navigate = (response: Notifications.NotificationResponse | null | undefined) => {
+      if (!response) return;
+      const id = response.notification.request.identifier;
+      if (id && handledNotificationId.current === id) return;
+      handledNotificationId.current = id;
+
+      const route = getNotificationRoute(response.notification.request.content.data);
+      if (route) router.push(route as unknown as Href);
+    };
+
+    // Cold start: the app was launched by tapping a notification.
+    Notifications.getLastNotificationResponseAsync()
+      .then(navigate)
+      .catch((err) => logger.warn('[push] cold-start response unavailable', { error: err }));
+
+    const subscription = Notifications.addNotificationResponseReceivedListener(navigate);
+    return () => subscription.remove();
+  }, [router]);
+
+  return null;
 }
 
 export default function RootLayout() {

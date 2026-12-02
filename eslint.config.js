@@ -15,6 +15,14 @@ module.exports = defineConfig([
     ],
   },
   {
+    // Deno Edge Functions: `npm:` / `jsr:` specifiers and the `Deno` global are
+    // resolved by the Deno runtime, which node resolution cannot follow.
+    files: ['supabase/functions/**/*.ts'],
+    rules: {
+      'import/no-unresolved': 'off',
+    },
+  },
+  {
     // Node tooling: root config files and the Windows-friendly dev scripts.
     files: ['*.config.js', 'scripts/**/*.mjs'],
     languageOptions: {

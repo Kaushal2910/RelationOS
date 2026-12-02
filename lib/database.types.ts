@@ -525,6 +525,7 @@ export type Database = {
           avatar_url: string | null;
           birth_date: string | null;
           city: string | null;
+          content_guidelines_accepted_at: string | null;
           couple_id: string | null;
           created_at: string | null;
           display_name: string | null;
@@ -533,6 +534,7 @@ export type Database = {
           pairing_skipped_at: string | null;
           privacy_accepted_at: string | null;
           terms_accepted_at: string | null;
+          terms_version: string | null;
           updated_at: string | null;
         };
         ComputedFields: never;
@@ -541,6 +543,7 @@ export type Database = {
           avatar_url?: string | null;
           birth_date?: string | null;
           city?: string | null;
+          content_guidelines_accepted_at?: string | null;
           couple_id?: string | null;
           created_at?: string | null;
           display_name?: string | null;
@@ -549,6 +552,7 @@ export type Database = {
           pairing_skipped_at?: string | null;
           privacy_accepted_at?: string | null;
           terms_accepted_at?: string | null;
+          terms_version?: string | null;
           updated_at?: string | null;
         };
         Update: {
@@ -556,6 +560,7 @@ export type Database = {
           avatar_url?: string | null;
           birth_date?: string | null;
           city?: string | null;
+          content_guidelines_accepted_at?: string | null;
           couple_id?: string | null;
           created_at?: string | null;
           display_name?: string | null;
@@ -564,6 +569,7 @@ export type Database = {
           pairing_skipped_at?: string | null;
           privacy_accepted_at?: string | null;
           terms_accepted_at?: string | null;
+          terms_version?: string | null;
           updated_at?: string | null;
         };
         Relationships: [
@@ -575,6 +581,37 @@ export type Database = {
             referencedColumns: ['id'];
           },
         ];
+      };
+      push_tokens: {
+        Row: {
+          created_at: string;
+          expo_push_token: string;
+          id: string;
+          is_active: boolean;
+          platform: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          expo_push_token: string;
+          id?: string;
+          is_active?: boolean;
+          platform: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          expo_push_token?: string;
+          id?: string;
+          is_active?: boolean;
+          platform?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
       };
       redeem_attempts: {
         Row: {
@@ -700,6 +737,10 @@ export type Database = {
       };
       current_couple_id: { Args: Record<PropertyKey, never>; Returns: string };
       delete_account: { Args: Record<PropertyKey, never>; Returns: undefined };
+      enqueue_push_notification: {
+        Args: { p_actor_user_id: string; p_couple_id: string; p_event: string };
+        Returns: undefined;
+      };
       expire_old_wishlist: { Args: Record<PropertyKey, never>; Returns: number };
       get_deck_for_user: {
         Args: {
@@ -742,6 +783,12 @@ export type Database = {
           isOneToOne: false;
           isSetofReturn: true;
         };
+      };
+      get_partner_push_tokens: {
+        Args: { p_actor_user_id: string; p_couple_id: string };
+        Returns: {
+          expo_push_token: string;
+        }[];
       };
       get_unlogged_past_calendar_item: {
         Args: { p_couple_id?: string };
@@ -800,7 +847,9 @@ export type Database = {
         }[];
       };
       redeem_invite_code: { Args: { p_code: string }; Returns: Json };
+      register_push_token: { Args: { p_platform: string; p_token: string }; Returns: undefined };
       unpair_me: { Args: Record<PropertyKey, never>; Returns: undefined };
+      unregister_push_token: { Args: { p_token: string }; Returns: undefined };
       view_daily_snap: {
         Args: { p_snap_id: string };
         Returns: {
@@ -1034,3 +1083,5 @@ export type MemoryMediaRow = Tables<'memory_media'>;
 export type DailySnapRow = Tables<'daily_snaps'>;
 
 export type WishlistRow = Tables<'wishlist'>;
+
+export type PushTokenRow = Tables<'push_tokens'>;

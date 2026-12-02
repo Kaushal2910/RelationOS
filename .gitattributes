@@ -1,0 +1,40 @@
+# RelationOS — line-ending + binary hygiene.
+#
+# Windows checkouts commonly run `git config core.autocrlf=true`, which rewrites
+# every text file to CRLF in the working tree. Prettier then reports CRLF files as
+# unformatted (``npm run format:check`` fails) and diffs churn between machines.
+# `text=auto` + `eol=lf` normalises the repository to LF and keeps the working
+# tree LF on every OS, so the same bytes are linted, formatted and diffed.
+#
+#   * text=auto eol=lf   — detect text, store LF, check out LF
+#   *.bin -text          — explicitly binary (never normalised)
+#
+# Re-normalise an existing clone once with:
+#   git add --renormalize . && git commit -m "chore: normalise line endings"
+
+* text=auto eol=lf
+
+# Windows-only tooling that must keep CRLF to run under cmd.exe / PowerShell.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# ── Binaries: byte-for-byte, never translated ──────────────────────────────────
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.mp4 binary
+*.mov binary
+*.zip binary
+*.keystore binary
+*.jks binary
+*.p8 binary
+*.p12 binary
+*.mobileprovision binary

@@ -2,6 +2,7 @@ import { supabase } from './supabase';
 import { queryClient } from './queryClient';
 import { useDiscoveryStore } from '../stores/discovery';
 import { usePairSummaryStore } from '../stores/pairSummary';
+import { unregisterPushNotificationsAsync } from './notifications';
 
 /**
  * Thin wrappers around Supabase Auth (P1). Screens call these; the session
@@ -48,6 +49,12 @@ export async function signInWithEmail(email: string, password: string): Promise<
 }
 
 export async function signOut(): Promise<void> {
+  // Detach this device's push token first: `unregister_push_token` needs the
+  // caller's identity, which is gone once signOut() completes (and a token left
+  // behind would keep delivering the previous user's notifications). It never
+  // throws, so an offline logout still works.
+  await unregisterPushNotificationsAsync();
+
   let error: unknown = null;
   try {
     const res = await supabase.auth.signOut();
