@@ -61,7 +61,7 @@ export default function DashboardScreen() {
     coupleId ?? undefined,
     userId,
   );
-  const { mutate: viewSnap } = useViewDailySnap(coupleId ?? undefined);
+  const { mutate: viewSnap } = useViewDailySnap(coupleId ?? undefined, userId);
 
   // State for showing the full screen snap viewer
   const [viewingSnap, setViewingSnap] = useState<DailySnapWithUrl | null>(null);
@@ -169,10 +169,11 @@ export default function DashboardScreen() {
     if (partnerSnap) {
       // Reveal the partner's snap
       setViewingSnap(partnerSnap);
-      // Increment views server-side via the definer RPC (couple-scoped, sender-
-      // aware). The RPC returns true when fully viewed, so the mutation also
-      // hard-deletes the storage file (no more soft-orphan accumulation).
-      viewSnap({ id: partnerSnap.id, mediaPath: partnerSnap.media_path });
+      // Increment views server-side via the definer RPC (0023, couple-scoped,
+      // sender-aware). The recipient never deletes the storage object: the
+      // 60s signed URL, `consumed_at` gating and PR 1.3's storage-gc handle
+      // the file lifecycle.
+      viewSnap({ id: partnerSnap.id });
       return;
     }
 

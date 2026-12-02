@@ -10,6 +10,8 @@ import {
   useMemoryById,
   useUpdateMemory,
   useDeleteMemory,
+  insertMemoryMedia,
+  deleteMemoryMediaRows,
   memoryKeys,
 } from '../../../lib/queries/useMemories';
 import { usePartnerProfile } from '../../../lib/queries/useProfile';
@@ -18,7 +20,6 @@ import { getSignedMemoryUrls, uploadMemoryPhoto, deleteMemoryPhoto } from '../..
 import { resizeIfNeeded } from '../../../lib/imageResize';
 import { Button } from '../../../components/ui/Button';
 import { useTheme } from '../../../theme/useTheme';
-import { supabase } from '../../../lib/supabase';
 
 export default function MemoryDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -93,13 +94,11 @@ export default function MemoryDetailScreen() {
           name,
           type: 'image/jpeg',
         });
-        const { error } = await supabase.from('memory_media').insert({
-          memory_id: memory.id,
+        await insertMemoryMedia({
+          memoryId: memory.id,
           url: path,
-          type: 'photo',
           position: startPos + i,
         });
-        if (error) throw error;
       }
       queryClient.invalidateQueries({ queryKey: memoryKeys.byId(memory.id) });
     } catch (err: any) {
@@ -122,14 +121,7 @@ export default function MemoryDetailScreen() {
               // Best-effort cleanup: media rows + storage files. Orphaned
               // storage files are harmless, so failures here are swallowed
               // (then's rejection handler avoids the PromiseLike catch gap).
-              supabase
-                .from('memory_media')
-                .delete()
-                .eq('memory_id', memory.id)
-                .then(
-                  () => {},
-                  () => {},
-                );
+              deleteMemoryMediaRows(memory.id).catch(() => {});
               memory.media.forEach((m) => deleteMemoryPhoto(m.url).catch(() => {}));
               router.back();
             },

@@ -1,8 +1,10 @@
 /**
- * Unit tests for lib/pairing.ts (pre-launch test runner, 2026-08-09).
+ * Unit tests for lib/pairing.ts (pre-launch test runner, 2026-08-09; updated
+ * for the 0023/0024 RPC-backed invite flow in PR 1.2).
  * Supabase client is mocked with a chainable thenable query builder driven by
- * a per-test result queue. We verify the code-generation contract (length +
- * alphabet), the retry-on-duplicate path, redemption normalization, skip, and
+ * a per-test result queue. We verify the `create_invite_code` contract, the
+ * `{ ok, error }` result mapping of `redeem_invite_code` (rate_limited,
+ * expired, invalid, already_paired, self_code, already_used), skip, and
  * error copy mapping (incl. the server-side rate_limited from migration 0019).
  */
 import {
@@ -10,12 +12,13 @@ import {
   redeemInviteCode,
   skipPairing,
   pairingErrorMessage,
+  REDEEM_ERROR_COPY,
 } from '../lib/pairing';
 
 jest.mock('../lib/supabase', () => {
   // Query builder: every method returns the builder itself, and the builder is
   // a thenable that resolves the NEXT queued result — mimics supabase-js chains
-  // like .insert(x).select('id').single() and direct awaits like insert(x).
+  // like .update(x).eq(...).eq(...).select() and direct awaits like update(x).
   let queue: unknown[] = [];
   const consume = () => (queue.length > 0 ? queue.shift() : { data: null, error: null });
 
@@ -48,7 +51,6 @@ jest.mock('../lib/supabase', () => {
     __from: from,
     __insert: insert,
     __update: update,
-    __eq: eq,
     __rpc: rpc,
     __setQueue: (q: unknown[]) => {
       queue = q;
@@ -57,87 +59,84 @@ jest.mock('../lib/supabase', () => {
 });
 
 // Test-only handles exposed by the jest.mock() factory above.
-const { __from, __insert, __update, __rpc, __setQueue } = jest.requireMock('../lib/supabase') as {
+const { __from, __update, __rpc, __setQueue } = jest.requireMock('../lib/supabase') as {
   __from: jest.Mock;
-  __insert: jest.Mock;
   __update: jest.Mock;
   __rpc: jest.Mock;
   __setQueue: (q: unknown[]) => void;
 };
-
-// Alphabet used by lib/pairing.ts — no 0/O/1/I so codes are mistype-proof.
-const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 beforeEach(() => {
   jest.clearAllMocks();
   __setQueue([]);
 });
 
-describe('generateInviteCode', () => {
-  it('creates a couple then mints a 6-char code from the safe alphabet', async () => {
-    __setQueue([
-      { data: { id: 'couple-1' }, error: null }, // couples insert chain
-      { data: {}, error: null }, // invite_codes insert
-    ]);
-
-    const result = await generateInviteCode('user-1');
-
-    expect(result.coupleId).toBe('couple-1');
-    expect(result.code).toHaveLength(6);
-    for (const ch of result.code) expect(ALPHABET).toContain(ch);
-    // couples insert: user_a_id = caller; invite insert: owned by caller
-    expect(__from).toHaveBeenNthCalledWith(1, 'couples');
-    expect(__from).toHaveBeenNthCalledWith(2, 'invite_codes');
-    expect(__insert).toHaveBeenNthCalledWith(1, { user_a_id: 'user-1' });
-    expect(__insert).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({ couple_id: 'couple-1', created_by: 'user-1' }),
-    );
-  });
-
-  it('retries once on a code collision then succeeds', async () => {
-    __setQueue([
-      { data: { id: 'couple-1' }, error: null },
-      {
-        data: null,
-        error: { message: 'duplicate key value violates unique constraint "invite_codes_pkey"' },
-      },
-      { data: {}, error: null },
-    ]);
-
-    const result = await generateInviteCode('user-1');
-    expect(result.code).toHaveLength(6);
-    // couples insert + 2 invite attempts
-    expect(__insert).toHaveBeenCalledTimes(3);
-  });
-
-  it('fails after a non-duplicate insert error', async () => {
-    __setQueue([
-      { data: { id: 'couple-1' }, error: null },
-      { data: null, error: { message: 'permission denied for table invite_codes' } },
-    ]);
-    await expect(generateInviteCode('user-1')).rejects.toMatchObject({
-      message: /permission denied/,
+describe('generateInviteCode (RPC contract, migration 0023)', () => {
+  it('calls create_invite_code with no args and returns the RPC row', async () => {
+    __rpc.mockResolvedValue({
+      data: [{ code: 'QPW47X', couple_id: 'couple-1', expires_at: '2026-02-21T00:00:00Z' }],
+      error: null,
     });
+
+    const result = await generateInviteCode('user-1');
+
+    expect(result.code).toBe('QPW47X');
+    expect(result.coupleId).toBe('couple-1');
+    expect(__rpc).toHaveBeenCalledWith('create_invite_code');
+    // No direct couples/invite_codes writes from the client anymore.
+    expect(__from).not.toHaveBeenCalled();
+  });
+
+  it('throws when the RPC returns no row', async () => {
+    __rpc.mockResolvedValue({ data: [], error: null });
+    await expect(generateInviteCode('user-1')).rejects.toMatchObject({
+      message: /Could not generate a code/,
+    });
+  });
+
+  it('propagates RPC errors', async () => {
+    __rpc.mockResolvedValue({ data: null, error: { message: 'rate limited' } });
+    await expect(generateInviteCode('user-1')).rejects.toMatchObject({ message: 'rate limited' });
   });
 });
 
-describe('redeemInviteCode', () => {
+describe('redeemInviteCode ({ ok, error } mapping, migration 0024)', () => {
   it('normalizes (trims + uppercases) the code before calling the RPC', async () => {
     __rpc.mockResolvedValue({ data: { ok: true, couple_id: 'couple-1' }, error: null });
-    const coupleId = await redeemInviteCode('  abc123 ');
+    const coupleId = await redeemInviteCode(' abc123 ');
     expect(coupleId).toBe('couple-1');
     expect(__rpc).toHaveBeenCalledWith('redeem_invite_code', { p_code: 'ABC123' });
   });
 
-  it('throws when redemption fails', async () => {
+  it('throws when redemption transport fails', async () => {
     __rpc.mockResolvedValue({ data: null, error: { message: 'expired' } });
     await expect(redeemInviteCode('ABC123')).rejects.toMatchObject({ message: 'expired' });
   });
 
-  it('surfaces a structured failure result as an error', async () => {
-    __rpc.mockResolvedValue({ data: { ok: false, error: 'rate_limited' }, error: null });
-    await expect(redeemInviteCode('ABC123')).rejects.toMatchObject({ message: 'rate_limited' });
+  it.each([
+    ['rate_limited'],
+    ['expired'],
+    ['invalid'],
+    ['already_paired'],
+    ['self_code'],
+    ['already_used'],
+  ])('surfaces structured %s failure as user-facing copy', async (errCode) => {
+    __rpc.mockResolvedValue({ data: { ok: false, error: errCode }, error: null });
+    await expect(redeemInviteCode('ABC123')).rejects.toMatchObject({
+      message: REDEEM_ERROR_COPY[errCode as keyof typeof REDEEM_ERROR_COPY],
+    });
+  });
+
+  it('passes through unknown structured error strings', async () => {
+    __rpc.mockResolvedValue({ data: { ok: false, error: 'weird_case' }, error: null });
+    await expect(redeemInviteCode('ABC123')).rejects.toMatchObject({ message: 'weird_case' });
+  });
+
+  it('defaults to invalid when the result carries no error field', async () => {
+    __rpc.mockResolvedValue({ data: { ok: false }, error: null });
+    await expect(redeemInviteCode('ABC123')).rejects.toMatchObject({
+      message: REDEEM_ERROR_COPY.invalid,
+    });
   });
 });
 
@@ -165,5 +164,11 @@ describe('pairingErrorMessage', () => {
     ['mystery error', 'Could not pair. Try again.'],
   ])('maps %s → %s', (input, expected) => {
     expect(pairingErrorMessage(new Error(input))).toBe(expected);
+  });
+
+  it('passes already-user-facing copy through unchanged (structured errors)', () => {
+    expect(pairingErrorMessage(new Error(REDEEM_ERROR_COPY.invalid))).toBe(
+      REDEEM_ERROR_COPY.invalid,
+    );
   });
 });

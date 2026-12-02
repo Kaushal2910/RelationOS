@@ -15,6 +15,7 @@ import {
   useCreateMemory,
   useUpdateMemory,
   useMemoryById,
+  insertMemoryMedia,
   memoryKeys,
 } from '../../../lib/queries/useMemories';
 import { useWishlistForUser } from '../../../lib/queries/useWishlist';
@@ -22,7 +23,6 @@ import { useSessionStore } from '../../../stores/session';
 import { useDataScope } from '../../../lib/dataScope';
 import { uploadMemoryPhoto, getSignedMemoryUrls } from '../../../lib/storage';
 import { resizeIfNeeded } from '../../../lib/imageResize';
-import { supabase } from '../../../lib/supabase';
 import { logger } from '../../../lib/logger';
 import type { MemoryMediaRow } from '../../../lib/database.types';
 
@@ -144,14 +144,11 @@ export default function LogMemoryScreen() {
         type: 'image/jpeg',
       });
 
-      const { error: mediaError } = await supabase.from('memory_media').insert({
-        memory_id: memoryRowId,
+      await insertMemoryMedia({
+        memoryId: memoryRowId,
         url: path,
-        type: 'photo',
         position: startPos + i,
       });
-
-      if (mediaError) throw mediaError;
     }
   };
 

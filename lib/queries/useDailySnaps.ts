@@ -5,8 +5,28 @@ import type { DailySnapRow } from '../database.types';
 import { MAX_UPLOAD_BYTES } from '../storage';
 
 export const dailySnapKeys = {
-  byCouple: (coupleId: string | undefined) => ['daily_snaps', coupleId] as const,
+  /** User-scoped: caches never merge the sender's and recipient's view state. */
+  byCouple: (coupleId: string | undefined, userId: string | undefined) =>
+    ['daily_snaps', coupleId, userId] as const,
 };
+
+/** Signed-URL TTL for Daily Snaps (60s — hard privacy bound on link sharing). */
+export const SNAP_URL_TTL_SECONDS = 60;
+
+/**
+ * True while the snap should still be viewable: not deleted, not consumed,
+ * and not past its expiry. Mirrors 0023's retention rules client-side.
+ */
+export function isSnapActive(
+  snap: Pick<DailySnapRow, 'deleted_at' | 'consumed_at' | 'expires_at'>,
+): boolean {
+  return (
+    !snap.deleted_at &&
+    !snap.consumed_at &&
+    !!snap.expires_at &&
+    new Date(snap.expires_at).getTime() > Date.now()
+  );
+}
 
 export interface DailySnapWithUrl extends DailySnapRow {
   signedUrl?: string;
@@ -79,17 +99,21 @@ export function validateSnapImage(fileUri: string | undefined | null): string | 
   return null;
 }
 
-// Fetch all snaps that have not exceeded their view limits yet for this couple
-async function fetchActiveSnaps(coupleId: string): Promise<DailySnapRow[]> {
+// Fetch this couple's live snaps only (0023): deleted, consumed and expired
+// snaps must never be signed or shown.
+async function fetchActiveSnaps(coupleId: string, userId: string): Promise<DailySnapRow[]> {
   const { data, error } = await supabase
     .from('daily_snaps')
     .select('*')
     .eq('couple_id', coupleId)
     .is('deleted_at', null)
+    .is('consumed_at', null)
+    .gt('expires_at', new Date().toISOString())
     .order('created_at', { ascending: false });
 
   if (error) throw error;
-  return (data ?? []) as DailySnapRow[];
+  void userId;
+  return (data ?? []).filter(isSnapActive) as DailySnapRow[];
 }
 
 // Increment views on a snap via the definer view_daily_snap() RPC (0023). The
@@ -181,39 +205,44 @@ async function createDailySnap(
 
 export function useActiveSnaps(coupleId: string | undefined, userId: string | undefined) {
   return useQuery({
-    queryKey: dailySnapKeys.byCouple(coupleId),
+    queryKey: dailySnapKeys.byCouple(coupleId, userId),
     queryFn: async () => {
-      const snaps = await fetchActiveSnaps(coupleId as string);
+      const snaps = await fetchActiveSnaps(coupleId as string, userId as string);
 
-      // Filter out snaps that are already fully viewed by the current user
+      // Filter out snaps the recipient has already exhausted. The sender can
+      // still see their own sent snap as "awaiting view".
       const filtered = snaps.filter((snap) => {
         const isSender = snap.sender_id === userId;
         const limit = snap.view_mode === 'once' ? 1 : 2;
-        // The sender can see their own sent snaps in history, but partner is constrained by views_count
         if (!isSender && snap.views_count >= limit) return false;
         return true;
       });
 
-      // Fetch signed URLs for these snaps
-      const resolved = await Promise.all(
-        filtered.map(async (snap) => {
-          try {
-            const { data, error } = await supabase.storage
-              .from('daily-snaps')
-              .createSignedUrl(snap.media_path, 3600);
-            if (error) throw error;
-            return { ...snap, signedUrl: data.signedUrl };
-          } catch (e) {
-            logger.error('[useActiveSnaps] URL signing failed', e);
-            return snap;
+      // Batch-sign ALL URLs in ONE round trip with a 60-second TTL — a hard
+      // privacy bound so a leaked link dies before it can be screenshotted
+      // into a shared gallery.
+      const paths = filtered.map((snap) => snap.media_path);
+      const urls = new Map<string, string>();
+      if (paths.length > 0) {
+        const { data, error } = await supabase.storage
+          .from('daily-snaps')
+          .createSignedUrls(paths, SNAP_URL_TTL_SECONDS);
+        if (error) {
+          logger.error('[useActiveSnaps] batch signing failed', error);
+        } else {
+          for (const row of data ?? []) {
+            if (row.path && row.signedUrl) urls.set(row.path, row.signedUrl);
           }
-        }),
-      );
+        }
+      }
 
-      return resolved as DailySnapWithUrl[];
+      return filtered.map((snap) => ({
+        ...snap,
+        signedUrl: urls.get(snap.media_path),
+      })) as DailySnapWithUrl[];
     },
     enabled: !!coupleId && !!userId,
-    // 60s instead of 10s: signing URLs on every 10s refetch was pure churn.
+    // Matches the 60s signing TTL — the list re-signs right as links die.
     staleTime: 60_000,
   });
 }
@@ -234,29 +263,27 @@ export function useSendDailySnap(coupleId: string | undefined) {
       viewMode: 'once' | 'twice';
     }) => createDailySnap(coupleId as string, senderId, fileUri, caption, viewMode),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: dailySnapKeys.byCouple(coupleId) });
+      queryClient.invalidateQueries({ queryKey: dailySnapKeys.byCouple(coupleId, undefined) });
     },
   });
 }
 
-export function useViewDailySnap(coupleId: string | undefined) {
+export function useViewDailySnap(coupleId: string | undefined, userId: string | undefined) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ id, mediaPath }: { id: string; mediaPath?: string | null }) => {
-      const fullyViewed = await viewSnapRpc(id);
-      if (fullyViewed && mediaPath) {
-        // Hard-delete the storage object once the snap is fully consumed —
-        // previously the file lingered forever (soft-delete only).
-        await supabase.storage
-          .from('daily-snaps')
-          .remove([mediaPath])
-          .catch(() => {});
-      }
-      return fullyViewed;
+    mutationFn: async ({ id }: { id: string }) => {
+      // The 0023 definer RPC stamps the view count / consumed_at. The
+      // recipient does NOT delete the storage object: daily-snaps DELETE RLS
+      // never covers the recipient, consumed objects are blocked from signing
+      // by `consumed_at IS NOT NULL`, signed URLs die after 60s, and PR 1.3's
+      // `storage-gc` worker removes the orphan after the purge window.
+      return viewSnapRpc(id);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: dailySnapKeys.byCouple(coupleId) });
+      queryClient.invalidateQueries({ queryKey: dailySnapKeys.byCouple(coupleId, userId) });
+      // Streak lives on the couple row and is stamped by the same RPC.
+      queryClient.invalidateQueries({ queryKey: ['couple', coupleId] });
     },
   });
 }

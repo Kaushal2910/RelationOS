@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { applyScope, coupleIdForInsert, type DataScope } from '../dataScope';
+import { uploadMemoryPhoto, deleteMemoryPhoto } from '../storage';
 import { scopeKey } from '../scope';
 import type { MemoryRow, MemoryMediaRow } from '../database.types';
 import type { Place } from '../../types/place';
@@ -80,6 +81,82 @@ async function deleteMemory(id: string): Promise<void> {
   if (error) throw error;
 }
 
+/** Best-effort row cleanup when a memory is hard-removed. */
+export async function deleteMemoryMediaRows(memoryId: string): Promise<void> {
+  const { error } = await supabase.from('memory_media').delete().eq('memory_id', memoryId);
+  if (error) throw error;
+}
+
+/**
+ * Attach one uploaded photo to a memory (`memory_media` row). Lives here —
+ * not on the screens — so the memory/[id] + memory/log screens stop poking
+ * the table directly (PR 1.2 query-layer refactor).
+ */
+export async function insertMemoryMedia(input: {
+  memoryId: string;
+  url: string;
+  type?: string;
+  position: number;
+}): Promise<void> {
+  const { error } = await supabase.from('memory_media').insert({
+    memory_id: input.memoryId,
+    url: input.url,
+    type: input.type ?? 'photo',
+    position: input.position,
+  });
+  if (error) throw error;
+}
+
+/**
+ * Upload photos FIRST, then attach rows, then return the storage paths so a
+ * failed `memory_media`/`memories` insert can best-effort remove the
+ * uploaded objects (no orphan Storage files, no empty memories).
+ */
+export async function uploadAndAttachMemoryPhotos(input: {
+  ownerId: string;
+  memoryId: string;
+  uris: string[];
+  startPosition: number;
+  onUploaded?: (path: string) => void;
+}): Promise<string[]> {
+  const uploadedPaths: string[] = [];
+  try {
+    for (let i = 0; i < input.uris.length; i++) {
+      const uri = input.uris[i];
+      // Loop index keeps fallback names unique; no impure Date.now() in render.
+      const name = uri.split('/').pop() || `photo_${input.startPosition + i}.jpg`;
+      const path = await uploadMemoryPhoto(input.ownerId, input.memoryId, {
+        uri,
+        name,
+        type: 'image/jpeg',
+      });
+      uploadedPaths.push(path);
+      input.onUploaded?.(path);
+      await insertMemoryMedia({
+        memoryId: input.memoryId,
+        url: path,
+        position: input.startPosition + i,
+      });
+    }
+    return uploadedPaths;
+  } catch (err) {
+    // Re-throw; the caller decides whether to clean the orphaned uploads.
+    throw err;
+  }
+}
+
+/** Best-effort delete of uploaded storage objects (catch-block cleanup). */
+export async function removeUploadedMemoryPhotos(paths: string[]): Promise<void> {
+  await Promise.all(
+    paths.map((p) =>
+      deleteMemoryPhoto(p).then(
+        () => {},
+        () => {}, // swallowed individually
+      ),
+    ),
+  );
+}
+
 /**
  * Memories on a specific date for the caller's scope
  * (couple-shared when paired, own rows when solo).
@@ -146,8 +223,11 @@ export function useDeleteMemory(scope: DataScope) {
 
   return useMutation({
     mutationFn: (id: string) => deleteMemory(id),
-    onSuccess: () => {
+    onSuccess: (_result, id) => {
       queryClient.invalidateQueries({ queryKey: memoryKeys.byScope(scope) });
+      // The detail-screen cache also drops immediately (it is keyed by id
+      // without the scope segment, so the scope key alone never hit it).
+      queryClient.invalidateQueries({ queryKey: memoryKeys.byId(id) });
     },
   });
 }
@@ -191,6 +271,29 @@ async function fetchLatestMemory(scope: DataScope): Promise<Memory | null> {
 
   if (error) throw error;
   return data as Memory | null;
+}
+
+/**
+ * Memories across a month range in scope (calendar screen's mood dots).
+ */
+export function useMemoriesByMonth(scope: DataScope, monthStart: string, monthEnd: string) {
+  return useQuery({
+    queryKey: memoryKeys.byMonth(scope, monthStart, monthEnd),
+    queryFn: async (): Promise<Memory[]> => {
+      const { data, error } = await applyScope(
+        supabase.from('memories').select('*, place:places(*), media:memory_media(*)'),
+        scope,
+      )
+        .gte('memory_date', monthStart)
+        .lte('memory_date', monthEnd)
+        .is('deleted_at', null)
+        .order('memory_date', { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as Memory[];
+    },
+    staleTime: 60_000,
+    enabled: !!scope.userId,
+  });
 }
 
 /**

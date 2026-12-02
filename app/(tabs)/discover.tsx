@@ -7,6 +7,7 @@ import { useSessionStore } from '../../stores/session';
 import { useProfile } from '../../lib/queries/useProfile';
 import { useDiscoveryStore } from '../../stores/discovery';
 import { supabase } from '../../lib/supabase';
+import { fetchPlaceById } from '../../lib/queries/usePlaces';
 import type { Place } from '../../types/place';
 
 /**
@@ -44,16 +45,11 @@ export default function DiscoverScreen() {
           if (!newRow.couple_id) return;
 
           const placeId = newRow.place_id;
-          supabase
-            .from('places')
-            .select('*')
-            .eq('id', placeId)
-            .single()
-            .then(({ data: place }) => {
-              if (place) {
-                setPendingMatch({ place: place as Place, coupleId: coupleId as string });
-              }
-            });
+          fetchPlaceById(placeId).then((place) => {
+            if (place) {
+              setPendingMatch({ place: place as Place, coupleId: coupleId as string });
+            }
+          });
         },
       )
       .subscribe();

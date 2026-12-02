@@ -162,49 +162,20 @@ export function useNextCalendarItem(scope: DataScope) {
 }
 
 async function fetchUnloggedPastCalendarItem(scope: DataScope): Promise<CalendarItem | null> {
-  // Query all past planned calendar items in scope
-  const { data, error } = await applyScope(
-    supabase.from('calendar_items').select('*, place:places(*)'),
-    scope,
-  )
-    .lt('starts_at', new Date().toISOString())
-    .is('deleted_at', null)
-    .eq('status', 'planned')
-    .order('starts_at', { ascending: false });
-
+  // The definer `get_unlogged_past_calendar_item` RPC (0023) does the whole
+  // "past planned item with no matching memory" scan server-side in one
+  // round trip — the old JS diff re-downloaded every past item + every memory
+  // (O(history) traffic) on the dashboard.
+  const { data, error } = await supabase.rpc('get_unlogged_past_calendar_item', {
+    // Paired users pass the couple scope explicitly; solo users get their own
+    // created_by-scoped set from the RPC's auth.uid() fallback.
+    p_couple_id: scope.coupleId ?? undefined,
+  });
   if (error) throw error;
-  if (!data || data.length === 0) return null;
-
-  // Query all memory logs in scope to find which items have already been logged.
-  // We match by calendar_item_id or date/place.
-  const { data: memories, error: memError } = await applyScope(
-    supabase.from('memories').select('calendar_item_id, place_id, memory_date'),
-    scope,
-  ).is('deleted_at', null);
-
-  if (memError) throw memError;
-
-  const loggedItemIds = new Set(
-    (memories ?? []).map((m: any) => m.calendar_item_id).filter(Boolean),
-  );
-  const loggedPlacesAndDates = new Set(
-    (memories ?? []).map((m: any) => `${m.place_id}_${m.memory_date}`),
-  );
-
-  // Return the most recent past calendar item that has not been logged as a memory yet.
-  for (const item of data) {
-    const isLoggedById = loggedItemIds.has(item.id);
-    const itemDateStr = item.starts_at.split('T')[0];
-    const isLoggedByPlaceDate = item.place_id
-      ? loggedPlacesAndDates.has(`${item.place_id}_${itemDateStr}`)
-      : false;
-
-    if (!isLoggedById && !isLoggedByPlaceDate) {
-      return item as CalendarItem;
-    }
-  }
-
-  return null;
+  const row = (data ?? [])[0];
+  // The RPC's table return has no `place` join — the dashboard only reads
+  // title / starts_at / place_id from this row.
+  return row ? ({ ...row, place: null } as CalendarItem) : null;
 }
 
 /**
