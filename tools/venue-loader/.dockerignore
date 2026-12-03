@@ -1,0 +1,7 @@
+# The image bakes its own node_modules from the lockfile; a host tree (Windows
+# binaries) must never leak into a Linux build.
+node_modules
+test
+Dockerfile
+.dockerignore
+*.log

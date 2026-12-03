@@ -1,0 +1,121 @@
+# RelationOS — local companion services (tooling only, never deployed).
+#
+# Why this file exists: tools/venue-loader has to write S3 objects somewhere
+# before anyone points it at Cloudflare R2, and it must not depend on the shared
+# local Supabase stack to provide that. The Supabase CLI owns its own compose
+# project (54320–54327 plus 54322); nothing here uses those ports.
+#
+#   docker compose up -d s3                       # local R2-compatible bucket
+#   docker compose --profile tools build          # build the loader image
+#   docker compose --profile tools run --rm venue-loader \
+#     --city=pune --target=local --dry-run
+#   docker compose down                           # stop (the named volume survives)
+#   docker compose down -v                        # also drop the local bucket
+#
+# Credentials are deliberately local placeholders. Override them from your shell
+# or an untracked .env file; never commit real keys. Note the shape of these
+# defaults: .gitleaks.toml has a cloudflare-r2-credentials rule that fires on
+# long R2_*-style assignments, so local fakes stay short and obvious.
+#
+# minio/minio and minio/mc are NOT used — both images were removed from Docker
+# Hub. RustFS (Apache 2.0) is the primary backend; SeaweedFS sits behind the
+# `seaweed` profile as a drop-in alternative.
+
+name: relationos-companion
+
+services:
+  s3:
+    image: rustfs/rustfs:latest # Apache-2.0, S3-compatible (verified on 1.0.7)
+    container_name: relationos-s3
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${R2_ACCESS_KEY_ID:-relationos}
+      RUSTFS_SECRET_KEY: ${R2_SECRET_ACCESS_KEY:-relationos-dev}
+      RUSTFS_REGION: ${R2_REGION:-us-east-1}
+      RUSTFS_CONSOLE_ENABLE: 'true'
+      RUSTFS_OBS_LOGGER_LEVEL: warn
+    ports:
+      - '9000:9000' # S3 API (path-style; the loader sets forcePathStyle)
+      - '127.0.0.1:9001:9001' # console: loopback only, never published on the LAN
+    volumes:
+      - s3_data:/data
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:9000/minio/health/live']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - companion
+
+  # Same bucket name, same keys, different engine:
+  #   docker compose --profile seaweed up -d seaweed
+  # Run exactly one of s3 / seaweed at a time; --target=local picks whichever
+  # endpoint R2_ENDPOINT names.
+  seaweed:
+    image: chrislusf/seaweedfs:latest
+    profiles: ['seaweed']
+    container_name: relationos-seaweed
+    restart: unless-stopped
+    # `mini` bundles master+volume+filer+s3 in one process.
+    command: 'mini -s3 -ip=seaweed -s3.port=8333 -filer.mount=/'
+    environment:
+      S3_BUCKET: ${R2_BUCKET:-relationos-places}
+      AWS_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-relationos}
+      AWS_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-relationos-dev}
+    ports:
+      - '8333:8333'
+      - '127.0.0.1:9333:9333'
+    volumes:
+      - seaweed_data:/data
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8333/']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    networks:
+      - companion
+
+  # The loader. It is a batch job, so `run` it rather than `up` it.
+  # Datasets and source photography are bind-mounted read-only: adding a city
+  # never means rebuilding the image.
+  venue-loader:
+    image: relationos-venue-loader:local
+    profiles: ['tools']
+    container_name: relationos-venue-loader
+    build:
+      context: ./tools/venue-loader
+      dockerfile: Dockerfile
+    depends_on:
+      s3:
+        condition: service_healthy
+    environment:
+      R2_ENDPOINT: http://s3:9000
+      R2_BUCKET: ${R2_BUCKET:-relationos-places}
+      R2_REGION: ${R2_REGION:-us-east-1}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-relationos}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-relationos-dev}
+      R2_FORCE_PATH_STYLE: 'true'
+      # Only read by a real (non --dry-run) run that also writes Postgres.
+      # Empty by default, so a dry run can never reach a database by accident.
+      SUPABASE_DB_URL: ${SUPABASE_DB_URL:-}
+    volumes:
+      - ./tools/venue-loader/datasets:/app/datasets:ro
+      - ./data_feeding/assests:/assets:ro
+    working_dir: /app
+    networks:
+      - companion
+    extra_hosts:
+      # Linux needs this for SUPABASE_DB_URL=…host.docker.internal:54322/postgres.
+      - 'host.docker.internal:host-gateway'
+    stdin_open: true
+    command: ['--help']
+
+volumes:
+  s3_data:
+  seaweed_data:
+
+networks:
+  companion:
+    name: relationos-companion
