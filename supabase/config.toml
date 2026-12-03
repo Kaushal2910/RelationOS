@@ -81,6 +81,14 @@ enabled = true
 policy = "per_worker"
 deno_version = 2
 
+# ── Edge Functions (migration 0026) ──────────────────────────────────────────
+# push-dispatch is called by Postgres (pg_net) on INSERT triggers, which has no
+# user session to attach, so JWT verification is off — the function is
+# authenticated by the X-Internal-Secret header instead (Vault secret
+# PUSH_WEBHOOK_SECRET) and returns 401 when it is missing or wrong.
+[functions.push-dispatch]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

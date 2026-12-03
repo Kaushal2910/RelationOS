@@ -86,9 +86,21 @@ jest.mock('../stores/pairSummary', () => {
   };
 });
 
+// Push token registration is native-only; its own contract is covered by
+// notifications.test.ts. Mocked here so lib/auth can be loaded under jest
+// (expo-device / expo-notifications ship ESM that jest does not transform).
+jest.mock('../lib/notifications', () => ({
+  registerForPushNotificationsAsync: jest.fn(() => Promise.resolve(null)),
+  unregisterPushNotificationsAsync: jest.fn(() => Promise.resolve()),
+  getNotificationRoute: jest.fn(() => null),
+}));
+
 // Test-only handles exposed by the jest.mock() factories above.
 const { __clearMatch } = jest.requireMock('../stores/discovery') as { __clearMatch: jest.Mock };
 const { __dismiss } = jest.requireMock('../stores/pairSummary') as { __dismiss: jest.Mock };
+const { unregisterPushNotificationsAsync } = jest.requireMock('../lib/notifications') as {
+  unregisterPushNotificationsAsync: jest.Mock;
+};
 
 const auth = supabase.auth as jest.Mocked<typeof supabase.auth>;
 
@@ -168,6 +180,16 @@ describe('signOut', () => {
     expect(queryClient.clear).toHaveBeenCalledTimes(1);
     expect(__clearMatch).toHaveBeenCalledTimes(1);
     expect(__dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('detaches the push token BEFORE signing out (the RPC needs the session)', async () => {
+    (auth.signOut as jest.Mock).mockResolvedValue({ error: null });
+    await signOut();
+
+    expect(unregisterPushNotificationsAsync).toHaveBeenCalledTimes(1);
+    expect(unregisterPushNotificationsAsync.mock.invocationCallOrder[0]).toBeLessThan(
+      (auth.signOut as jest.Mock).mock.invocationCallOrder[0],
+    );
   });
 
   it('still clears local state when the network call fails', async () => {

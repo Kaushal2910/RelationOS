@@ -8,5 +8,9 @@
     // under expo's tsconfig base. Do NOT remove — CI runs `npx tsc --noEmit`.
     "types": ["jest", "node"]
   },
-  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts", "nativewind-env.d.ts"]
+  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts", "nativewind-env.d.ts"],
+  // Deno Edge Functions are type-checked by `deno check` (see
+  // docs/push-setup.md), not by tsc: they use Deno globals and `npm:`/`jsr:`
+  // specifiers the app's tsconfig cannot resolve.
+  "exclude": ["node_modules", "supabase/functions"]
 }
