@@ -1,10 +1,17 @@
 name: CI
 
+# Automatic triggers are PAUSED while the app is pre-launch: every run costs
+# minutes on a private repo's quota and nothing is merging fast enough to need
+# per-push signal. Manual `workflow_dispatch` is the only entry point until
+# launch, and it runs the exact same jobs.
+# TODO(launch): uncomment before public release
+#
+# on:
+#   pull_request:
+#     branches: [main]
+#   push:
+#     branches: [main]
 on:
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       scope:
@@ -23,6 +30,10 @@ permissions:
 jobs:
   changes:
     name: Detect changed paths
+    # Only meaningful for the automatic (push / pull_request) triggers that are
+    # currently paused; a manual run picks its groups from `inputs.scope`
+    # instead, so this job stays out of the way (and out of the bill).
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -67,10 +78,14 @@ jobs:
   quality:
     name: Quality (Node 22)
     needs: changes
+    # always(): `changes` is skipped on manual runs, and a skipped dependency
+    # would otherwise skip this job regardless of the condition below.
     if: >-
       ${{
-        (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","quality"]'), inputs.scope))
-        || (github.event_name != 'workflow_dispatch' && needs.changes.outputs.quality == 'true')
+        always() && (
+          (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","quality"]'), inputs.scope))
+          || (github.event_name != 'workflow_dispatch' && needs.changes.outputs.quality == 'true')
+        )
       }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -107,6 +122,8 @@ jobs:
 
   secret-guard:
     name: Secret scan (gitleaks)
+    # Scope-driven on manual runs; on the (currently paused) automatic triggers
+    # it always runs. `always()` is not needed: this job has no dependencies.
     if: >-
       ${{
         github.event_name != 'workflow_dispatch'
@@ -142,8 +159,10 @@ jobs:
     needs: changes
     if: >-
       ${{
-        (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","db"]'), inputs.scope))
-        || (github.event_name != 'workflow_dispatch' && needs.changes.outputs.db == 'true')
+        always() && (
+          (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","db"]'), inputs.scope))
+          || (github.event_name != 'workflow_dispatch' && needs.changes.outputs.db == 'true')
+        )
       }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -187,7 +206,9 @@ jobs:
 
   ci-gate:
     name: CI gate
-    needs: [secret-guard, quality, db-migrations]
+    # `changes` is included so a path-filter failure surfaces here instead of
+    # silently skipping every group job (a skipped job counts as "not failed").
+    needs: [changes, secret-guard, quality, db-migrations]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -195,12 +216,13 @@ jobs:
       # Skipped (path-filtered) jobs are allowed; only failure or cancellation blocks merge.
       - name: Fail if any required job failed or was cancelled
         env:
+          CHANGES: ${{ needs.changes.result }}
           SECRET_GUARD: ${{ needs.secret-guard.result }}
           QUALITY: ${{ needs.quality.result }}
           DB_MIGRATIONS: ${{ needs.db-migrations.result }}
         run: |
-          echo "secret-guard=$SECRET_GUARD quality=$QUALITY db-migrations=$DB_MIGRATIONS"
-          for result in "$SECRET_GUARD" "$QUALITY" "$DB_MIGRATIONS"; do
+          echo "changes=$CHANGES secret-guard=$SECRET_GUARD quality=$QUALITY db-migrations=$DB_MIGRATIONS"
+          for result in "$CHANGES" "$SECRET_GUARD" "$QUALITY" "$DB_MIGRATIONS"; do
             case "$result" in
               failure|cancelled) echo "::error::A required CI job did not succeed."; exit 1 ;;
             esac

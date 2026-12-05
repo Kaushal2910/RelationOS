@@ -3,6 +3,7 @@ import { Animated, Dimensions, Pressable, StyleSheet, Text, View } from 'react-n
 import { Image } from 'expo-image';
 import { Heart } from 'lucide-react-native';
 import { useRouter, type Href } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Button } from '../ui/Button';
 import { useTheme } from '../../theme/useTheme';
@@ -22,6 +23,10 @@ const { width: SCREEN_W } = Dimensions.get('window');
 export function MatchOverlay() {
   const router = useRouter();
   const { tokens } = useTheme();
+  // Edge-to-edge (Android 15+): the card is centred, but on a short screen the
+  // CTA row can still slide under the gesture bar / status bar. Inset padding
+  // on the outer container keeps the card fully reachable.
+  const insets = useSafeAreaInsets();
   const pendingMatch = useDiscoveryStore((s) => s.pendingMatch);
   const clearMatch = useDiscoveryStore((s) => s.clearMatch);
 
@@ -83,7 +88,17 @@ export function MatchOverlay() {
   };
 
   return (
-    <View style={StyleSheet.absoluteFill} className="z-50 items-center justify-center">
+    <View
+      style={[
+        StyleSheet.absoluteFill,
+        {
+          paddingTop: insets.top + 16,
+          paddingBottom: insets.bottom + 16,
+          paddingHorizontal: 16,
+        },
+      ]}
+      className="z-50 items-center justify-center"
+    >
       {/* Scrim */}
       <Pressable onPress={onKeepSwiping} style={StyleSheet.absoluteFill}>
         <View style={[StyleSheet.absoluteFill, { backgroundColor: tokens.overlay }]} />

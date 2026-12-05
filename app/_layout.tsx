@@ -15,6 +15,7 @@ import {
 } from '@expo-google-fonts/inter';
 import { Fraunces_700Bold } from '@expo-google-fonts/fraunces';
 import { queryClient } from '../lib/queryClient';
+import { installGlobalErrorHandlers } from '../lib/globalErrorHandlers';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../theme/useTheme';
 import { useSessionStore } from '../stores/session';
@@ -30,6 +31,12 @@ import {
 } from '../lib/notifications';
 
 SplashScreen.preventAutoHideAsync();
+
+// Install the global error / unhandled-rejection handlers at MODULE evaluation,
+// not in a useEffect (PR 2.2): a throw during the first render, or in a native
+// callback that fires before the tree mounts, would otherwise never be logged.
+// The helper is idempotent, chains RN's own handler, and no-ops on web/Node.
+installGlobalErrorHandlers();
 
 /**
  * Route guard (App_Flow §2). Redirects based on auth + onboarding:
@@ -236,7 +243,6 @@ export default function RootLayout() {
         <SafeAreaProvider>
           <QueryClientProvider client={queryClient}>
             <StartupHealthCheck />
-            <GlobalErrorHandlers />
             <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
             <AuthGate>
               <Stack
@@ -257,22 +263,6 @@ export default function RootLayout() {
 function StartupHealthCheck() {
   useEffect(() => {
     logger.info('[health] App initialised', { envValidated: true });
-  }, []);
-  return null;
-}
-
-/**
- * Global unhandled error / promise rejection handlers — catches errors
- * outside the React lifecycle (native module crashes, async leaks).
- */
-function GlobalErrorHandlers() {
-  useEffect(() => {
-    const g = globalThis as any;
-    const origHandler = g.ErrorUtils?.getGlobalHandler?.();
-    g.ErrorUtils?.setGlobalHandler?.((error: Error, isFatal?: boolean) => {
-      logger.error('[global] Unhandled error', error, { isFatal: !!isFatal });
-      if (origHandler) origHandler(error, isFatal);
-    });
   }, []);
   return null;
 }
