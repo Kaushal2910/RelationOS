@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View, Text, Pressable, Platform, Modal } from 'react-native';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { format } from 'date-fns';
 import { Calendar, Clock } from 'lucide-react-native';
 import { useTheme } from '../../theme/useTheme';
@@ -21,6 +22,10 @@ export function DateTimePickerField({
   error,
 }: DateTimePickerFieldProps) {
   const { tokens, scheme } = useTheme();
+  // The iOS sheet renders in a native Modal: insets come from the provider above
+  // it (React context crosses the Modal boundary), and the sheet needs its own
+  // bottom padding so "Done" and the spinner clear the home indicator.
+  const insets = useSafeAreaInsets();
   const [show, setShow] = useState(false);
 
   const handlePickerChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
@@ -67,7 +72,10 @@ export function DateTimePickerField({
         (Platform.OS === 'ios' ? (
           <Modal transparent animationType="slide" visible={show}>
             <View className="flex-1 justify-end bg-black/45">
-              <View className="rounded-t-card border-t border-border bg-surface p-base pb-xl">
+              <View
+                className="rounded-t-card border-t border-border bg-surface p-base"
+                style={{ paddingBottom: insets.bottom + 32 }}
+              >
                 <View className="mb-base flex-row items-center justify-between border-b border-border pb-sm">
                   <Text className="font-inter-semibold text-body text-text">
                     Select {mode === 'date' ? 'Date' : 'Time'}

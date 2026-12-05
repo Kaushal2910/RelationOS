@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Tabs } from 'expo-router';
 import { Home, Compass, Heart, CalendarDays, User } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/useTheme';
 import { PairSummaryOverlay } from '../../components/pairing/PairSummaryOverlay';
 import { useSessionStore } from '../../stores/session';
@@ -28,6 +29,13 @@ export default function TabsLayout() {
   const coupleId = profile?.couple_id ?? undefined;
   const offerMatch = useDiscoveryStore((s) => s.offerMatch);
   const queryClient = useQueryClient();
+  const insets = useSafeAreaInsets();
+
+  // Android 15+ draws edge-to-edge, so the tab bar sits UNDER the gesture /
+  // navigation bar unless it pads itself. 8pt floor: a device that reports
+  // inset 0 (hardware nav keys, some foldables) still keeps labels off the
+  // screen edge, and `height` is the TOTAL height so the icons never shift.
+  const tabBarBottom = Math.max(insets.bottom, 8);
 
   // Realtime: wishlist INSERT (mutual match) + daily_snaps / calendar_items
   // cache invalidation. Cleaned up on unpair and unmount.
@@ -108,6 +116,9 @@ export default function TabsLayout() {
           tabBarStyle: {
             backgroundColor: tokens.surface,
             borderTopColor: tokens.border,
+            height: 56 + tabBarBottom,
+            paddingBottom: tabBarBottom,
+            paddingTop: 6,
           },
           tabBarLabelStyle: { fontFamily: 'Inter_500Medium', fontSize: 11 },
         }}

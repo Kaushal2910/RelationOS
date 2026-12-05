@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Animated, Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Sparkles } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { Button } from '../ui/Button';
@@ -17,6 +18,9 @@ const { width: SCREEN_W } = Dimensions.get('window');
 export function PairSummaryOverlay() {
   const router = useRouter();
   const { tokens } = useTheme();
+  // Same edge-to-edge treatment as MatchOverlay: keep the action buttons clear
+  // of the system bars on Android 15+ and on notched iOS devices.
+  const insets = useSafeAreaInsets();
   const visible = usePairSummaryStore((s) => s.visible);
   const commonCount = usePairSummaryStore((s) => s.commonCount);
   const dismiss = usePairSummaryStore((s) => s.dismiss);
@@ -45,7 +49,18 @@ export function PairSummaryOverlay() {
   };
 
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity }]}>
+    <Animated.View
+      style={[
+        StyleSheet.absoluteFill,
+        styles.backdrop,
+        {
+          opacity,
+          paddingTop: insets.top + 16,
+          paddingBottom: insets.bottom + 16,
+          paddingHorizontal: 16,
+        },
+      ]}
+    >
       <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" />
       <Animated.View
         style={[styles.card, { transform: [{ scale }], backgroundColor: tokens.surface }]}
