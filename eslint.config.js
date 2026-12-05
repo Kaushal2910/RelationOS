@@ -37,4 +37,13 @@ module.exports = defineConfig([
       'no-console': 'off',
     },
   },
+  {
+    // tools/venue-loader is a standalone package (its own package.json and lockfile),
+    // so pg, sharp and @aws-sdk/client-s3 are not part of the root npm install and
+    // cannot be resolved from here.
+    files: ['tools/**/*.mjs'],
+    rules: {
+      'import/no-unresolved': ['error', { ignore: ['^pg$', '^sharp$', '^@aws-sdk/'] }],
+    },
+  },
 ]);

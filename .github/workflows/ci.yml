@@ -51,6 +51,7 @@ jobs:
               - 'types/**'
               - '**tests**/**'
               - 'scripts/**'
+              - 'tools/**'
               - 'package*.json'
               - 'tsconfig.json'
               - 'eslint.config.js'
