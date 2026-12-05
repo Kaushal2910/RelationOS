@@ -14,6 +14,7 @@
  */
 import { execSync } from 'node:child_process';
 import { createClient } from '@supabase/supabase-js';
+import { LOCAL_STACK } from './local-stack.mjs';
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 
@@ -23,22 +24,31 @@ function resolveLocalStack() {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SERVICE_ROLE_KEY;
   if (url && anonKey && serviceKey) return { url, anonKey, serviceKey };
 
-  let raw;
+  let status = null;
   try {
-    raw = execSync('npx --no-install supabase status -o json', {
+    const raw = execSync('npx --no-install supabase status -o json', {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
+    status = JSON.parse(raw.slice(raw.indexOf('{')));
   } catch {
-    throw new Error(
-      'Could not read the local Supabase stack. Run `supabase start` and `supabase db reset` first.',
-    );
+    status = null;
   }
-  const status = JSON.parse(raw.slice(raw.indexOf('{')));
+
+  // The stack can also come from docker compose (npm run db:start), which the CLI
+  // does not fully report; fall back to the fixed local endpoints.
+  if (!status?.API_URL) {
+    return {
+      url: LOCAL_STACK.apiUrl,
+      anonKey: LOCAL_STACK.anonKey,
+      serviceKey: LOCAL_STACK.serviceRoleKey,
+    };
+  }
+
   return {
     url: status.API_URL,
-    anonKey: status.ANON_KEY,
-    serviceKey: status.SERVICE_ROLE_KEY,
+    anonKey: status.ANON_KEY ?? status.PUBLISHABLE_KEY,
+    serviceKey: status.SERVICE_ROLE_KEY ?? status.SECRET_KEY,
   };
 }
 

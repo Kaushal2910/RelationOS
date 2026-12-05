@@ -16,6 +16,8 @@ expo-env.d.ts
 *.p8
 *.p12
 *.key
+# self-signed local TLS key for the dev gateway (never leaves the machine)
+!docker/kong/localhost.key
 *.mobileprovision
 
 # Metro

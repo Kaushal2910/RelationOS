@@ -142,7 +142,7 @@ SQL
 The automated suite owns this end-to-end (mock Expo endpoint, no network egress):
 
 ```bash
-supabase start && supabase db reset
+npm run db:start && npm run db:reset
 node scripts/test-push-dispatch.mjs
 ```
 

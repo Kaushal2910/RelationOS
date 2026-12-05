@@ -22,6 +22,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { LOCAL_STACK } from './local-stack.mjs';
 
 const SUPABASE_CLI_VERSION = '2.122.1';
 const PROJECT_ROOT = path.resolve(import.meta.dirname, '..');
@@ -114,7 +115,10 @@ function parseArgs(argv) {
   return options;
 }
 
-function runSupabaseStatus() {
+function runSupabaseStatus({ optional = false } = {}) {
+  // The CLI only knows about a stack it started itself. When the stack comes from
+  // docker compose (npm run db:start), this returns null instead of failing and the
+  // caller falls back to scripts/local-stack.mjs.
   // npx resolves the locally installed supabase devDependency before falling
   // back to the registry. On Windows npx is a .cmd shim, so run it through
   // cmd.exe explicitly instead of spawn({ shell: true }) (DEP0190).
@@ -133,6 +137,7 @@ function runSupabaseStatus() {
   );
 
   if (result.error) {
+    if (optional) return null;
     fail(
       `Could not run the Supabase CLI (${result.error.message}).\n` +
         'Start the local stack with "npm run db:start" (Docker Desktop must be running).',
@@ -144,6 +149,7 @@ function runSupabaseStatus() {
       .filter((line) => !line.startsWith('npm notice'))
       .join('\n')
       .trim();
+    if (optional) return null;
     fail(
       'Could not read local Supabase status.\n' +
         (detail ? `${detail}\n` : '') +
@@ -156,6 +162,7 @@ function runSupabaseStatus() {
   const start = raw.indexOf('{');
   const end = raw.lastIndexOf('}');
   if (start === -1 || end <= start) {
+    if (optional) return null;
     fail(`Unexpected "supabase status --output json" output:\n${raw.trim()}`);
   }
 
@@ -163,6 +170,7 @@ function runSupabaseStatus() {
   try {
     status = JSON.parse(raw.slice(start, end + 1));
   } catch (error) {
+    if (optional) return null;
     fail(`Could not parse Supabase status JSON: ${error.message}`);
   }
 
@@ -171,8 +179,14 @@ function runSupabaseStatus() {
   const key =
     status.PUBLISHABLE_KEY ?? status.ANON_KEY ?? status.publishable_key ?? status.anon_key;
 
-  if (!apiUrl) fail('Supabase status did not return API_URL. Is the local stack healthy?');
-  if (!key) fail('Supabase status did not return PUBLISHABLE_KEY or ANON_KEY.');
+  if (!apiUrl) {
+    if (optional) return null;
+    fail('Supabase status did not return API_URL. Is the local stack healthy?');
+  }
+  if (!key) {
+    if (optional) return null;
+    fail('Supabase status did not return PUBLISHABLE_KEY or ANON_KEY.');
+  }
   if (!/^https?:\/\//i.test(String(apiUrl))) {
     fail(
       `Supabase status returned a non-URL API_URL: ${apiUrl}\n` +
@@ -373,6 +387,36 @@ function writeEnvLocal(target, status, mode, force) {
 }
 
 const options = parseArgs(process.argv.slice(2));
-const status = runSupabaseStatus();
+
+/**
+ * The stack may have been started by docker compose (npm run db:start) instead of
+ * the Supabase CLI, in which case `supabase status` has nothing to report. The
+ * local stack credentials are fixed, so fall back to them and verify the gateway
+ * actually answers before writing .env.local.
+ */
+function composeStatus() {
+  return {
+    port: new URL(LOCAL_STACK.apiUrl).port,
+    key: LOCAL_STACK.publishableKey,
+    apiUrl: LOCAL_STACK.apiUrl,
+  };
+}
+
+async function assertStackRunning(apiUrl) {
+  try {
+    const response = await fetch(`${apiUrl}/auth/v1/health`, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  } catch (error) {
+    fail(
+      `The local stack is not answering on ${apiUrl} (${error.message}).\n` +
+        'Start it with "npm run db:start" (Docker Desktop must be running).',
+    );
+  }
+}
+
+const status = runSupabaseStatus({ optional: true }) ?? composeStatus();
+await assertStackRunning(status.apiUrl);
 const target = resolveTarget(options.mode, options.host, status.port);
 writeEnvLocal(target, status, options.mode, options.force);

@@ -45,6 +45,34 @@ npm start                 # press 'a' / 'i', or scan the QR with the dev client
                           # build from the step above (Expo Go is NOT supported).
 ```
 
+### Local database stack
+
+The backend runs locally in Docker (`docker-compose.yml`: Postgres, Supabase auth/rest/
+realtime/storage, Studio, Mailpit). Nothing is left behind when you are done:
+
+```bash
+npm run db:start          # start the stack, point .env.local at it
+npm run db:reset          # fresh volume + migrations + seed (wipes local data;
+                          # needed once after the first db:start, else the db is empty)
+npm run db:pause          # stop containers, keep data
+npm run db:stop           # stop everything and delete the volumes
+npm run db:status         # what is running
+```
+
+Studio is on http://127.0.0.1:54323, captured auth mails on http://127.0.0.1:54324.
+The stack publishes 54321-54324 and 54327 only, so it cannot collide with other local
+projects (a plain `postgres` on 5432, MinIO on 9000, a web dev server on 3000, …).
+
+`npm run db:reset` re-creates the volume and replays every migration; pass
+`--keep-stack` to replay migrations into the running database instead (only
+reliable on an empty or half-finished one).
+
+`supabase/config.toml` stays the source of truth for ports, auth settings and
+migrations, and the Supabase CLI is still used for remote work (`db push`, `gen types`).
+Do not mix `supabase start` with `npm run db:start` while one of them is running: both
+own containers with the same names. If that happens, `npm run db:stop` and remove the
+odd `supabase_*` container before starting again.
+
 ## Scripts
 
 | Command                           | What it does                                                                                                                                                                               |
@@ -54,6 +82,10 @@ npm start                 # press 'a' / 'i', or scan the QR with the dev client
 | `npx tsc --noEmit`                | Strict typecheck (must be green before PR)                                                                                                                                                 |
 | `npm run android` / `npm run ios` | Native run against a connected device                                                                                                                                                      |
 | `npm run web`                     | Web preview (Supabase works; SecureStore falls back)                                                                                                                                       |
+| `npm run db:start` / `db:stop`    | Start / stop the local Docker stack (`db:stop` also deletes its volumes)                                                                                                                   |
+| `npm run db:reset`                | Recreate the local database from migrations + seed                                                                                                                                         |
+| `npm run test:db`                 | Live RLS/retention integration tests against the local stack (`db:reset` first)                                                                                                            |
+| `npm run env:local` / `env:lan`   | Rewrite `.env.local` for the host / a physical device on the LAN                                                                                                                           |
 
 ### Notes on the test setup
 
