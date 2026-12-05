@@ -29,5 +29,29 @@ path = '''(?i)(?:^|/)google-services\.json$'''
 
 [allowlist]
 description = "Explicit, reviewed false positives only"
-# CI dummy publishable key injected as EXPO_PUBLIC_SUPABASE_KEY in ci.yml (not a secret).
-regexes = ['''sb_publishable_ci_dummy_key''']
+regexes = [
+  # CI dummy publishable key injected as EXPO_PUBLIC_SUPABASE_KEY in ci.yml (not a secret).
+  '''sb_publishable_ci_dummy_key''',
+
+  # Publishable keys are meant to ship inside the app bundle; they only grant the
+  # `anon` role. The local stack's value is the same for every Supabase project.
+  '''sb_publishable_[A-Za-z0-9_-]{16,}''',
+
+  # Local Supabase JWT keys (anon + service_role). `iss = supabase-demo` is the
+  # marker of the CLI's local stack -- a hosted project uses
+  # "iss": "https://<ref>.supabase.co/auth/v1" and is still scanned as usual.
+  '''eyJpc3MiOiJzdXBhYmFzZS1kZW1vI''',
+
+  # S3-protocol demo credentials that `supabase start` prints for the local
+  # storage API (deterministic, no bucket leaves the machine).
+  '''625729a08b95bf1b7ff351a663f3a23c''',
+  '''850181e4652dd023b7a98c58ae0d2d34bd487ee0cc3254aed6eda37307425907''',
+
+  # The realtime container's Phoenix SECRET_KEY_BASE the CLI generated for this
+  # local stack (commit 3e16617); docker-compose.yml now pins a self-describing
+  # low-entropy value, but the historical commit is still scanned.
+  '''EAx3IQ/wRG1v47ZD4NE4/9RzBI8Jmil3x0yhcW4V2NHBP6c2iPIzwjofi2Ep4HIG''',
+]
+
+# Self-signed TLS key for the local API gateway (docker/kong/localhost.key).
+paths = ['''^docker/kong/localhost\.key$''']

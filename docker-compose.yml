@@ -195,7 +195,8 @@ services:
       PORT: 4000
       RLIMIT_NOFILE: ''
       RUN_JANITOR: true
-      SECRET_KEY_BASE: EAx3IQ/wRG1v47ZD4NE4/9RzBI8Jmil3x0yhcW4V2NHBP6c2iPIzwjofi2Ep4HIG
+      # Local-only Phoenix cookie signing key (>=64 chars); not a real secret.
+      SECRET_KEY_BASE: relationos-local-dev-only-realtime-secret-key-base-not-a-secret-0000
       SEED_SELF_HOST: true
       SLOT_NAME_SUFFIX: ''
     healthcheck:
