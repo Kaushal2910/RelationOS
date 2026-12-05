@@ -113,18 +113,31 @@ async function deleteOwnStorageFiles(userId: string): Promise<void> {
 }
 
 /**
- * GDPR / App Store self-service account deletion (2026-08-09).
- *  1. Deletes the user's own storage files first (best-effort).
- *  2. Calls the definer delete_account() RPC — hard-deletes the auth user;
- *     partner data and couple-shared rows authored by the partner survive
- *     (see migration 0020 for the explicit cascade semantics).
- *  3. Drops the local session + caches (signOut may fail — the server-side
+ * GDPR / App Store self-service account deletion (2026-08-09, re-verified in
+ * PR 3.2 alongside the legal pages).
+ *
+ * This is a SERVER-SIDE deletion — there is no client-side-only path left:
+ *  1. Unregisters this device's push token (best-effort). It would cascade away
+ *     with the auth user anyway, but detaching first means the token can never
+ *     receive a queued notification during the round trip, and the device is
+ *     reusable immediately.
+ *  2. Deletes the user's own storage files (best-effort): RLS storage deletes
+ *     are impossible once the auth user is gone, hence files before rows.
+ *  3. Calls the definer delete_account() RPC (0020) — hard-deletes the auth
+ *     user; the partner's account and the rows they authored survive. The
+ *     `delete-account` Edge Function (PR 3.3 / migration 0025) supersedes this
+ *     call with a server-side storage sweep once that migration lands; until
+ *     then `supabase.functions.invoke('delete-account')` would 404 on every
+ *     environment that has not deployed it, so deletion stays on the RPC that
+ *     every environment has.
+ *  4. Drops the local session + caches (signOut may fail — the server-side
  *     user is already gone, so local cleanup is what matters).
  */
 export async function deleteAccount(): Promise<void> {
   const { data: sessionData } = await supabase.auth.getSession();
   const userId = sessionData.session?.user.id;
 
+  await unregisterPushNotificationsAsync();
   if (userId) await deleteOwnStorageFiles(userId);
 
   const { error } = await supabase.rpc('delete_account');

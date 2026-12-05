@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delete your account — RelationOS</title>
+    <meta
+      name="description"
+      content="How to delete your RelationOS account and exactly what is deleted."
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --fg: #22181c;
+        --muted: #6b5b61;
+        --bg: #fdfbfa;
+        --accent: #b6465f;
+        --rule: #e8dcdd;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --fg: #f5eeef;
+          --muted: #b7a6ab;
+          --bg: #161013;
+          --accent: #e58ba0;
+          --rule: #33262b;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          16px/1.65 -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+      }
+      main {
+        max-width: 46rem;
+        margin: 0 auto;
+        padding: 2.5rem 1.25rem 5rem;
+      }
+      h1 {
+        font-size: 1.9rem;
+        line-height: 1.2;
+        margin: 0 0 0.4rem;
+      }
+      h2 {
+        font-size: 1.15rem;
+        margin: 2.2rem 0 0.5rem;
+      }
+      nav {
+        font-size: 0.9rem;
+        margin-bottom: 1.75rem;
+      }
+      nav a {
+        margin-right: 0.85rem;
+      }
+      a {
+        color: var(--accent);
+      }
+      .meta {
+        color: var(--muted);
+        font-size: 0.9rem;
+        margin: 0 0 1.75rem;
+      }
+      ol,
+      ul {
+        padding-left: 1.2rem;
+      }
+      li {
+        margin: 0.4rem 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 0.94rem;
+      }
+      th,
+      td {
+        border-bottom: 1px solid var(--rule);
+        padding: 0.55rem 0.4rem;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        font-weight: 600;
+      }
+      .card {
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        padding: 0.9rem 1rem;
+        margin: 1.5rem 0;
+      }
+      .card h2 {
+        margin-top: 0;
+      }
+      footer {
+        margin-top: 3rem;
+        border-top: 1px solid var(--rule);
+        padding-top: 1rem;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="./privacy-policy.html">Privacy</a>
+        <a href="./terms-of-service.html">Terms</a>
+        <a href="./community-guidelines.html">Guidelines</a>
+        <a href="./delete-account.html">Delete account</a>
+      </nav>
+
+      <h1>Delete your account</h1>
+      <p class="meta">Applies to the RelationOS app for iOS and Android</p>
+
+      <p>
+        You can delete your RelationOS account at any time, from inside the app, without emailing
+        anyone. Deletion is immediate and cannot be undone — there is no grace period and no way to
+        restore the account afterwards.
+      </p>
+
+      <div class="card">
+        <h2>In the app (recommended, ~20 seconds)</h2>
+        <ol>
+          <li>Open the app and go to the <strong>Profile</strong> tab.</li>
+          <li>Scroll to <strong>Account</strong> and tap <strong>Delete Account</strong>.</li>
+          <li>Type <code>DELETE</code> in the confirmation field.</li>
+          <li>Tap <strong>Delete my account</strong>.</li>
+        </ol>
+        <p>You are signed out on that device as soon as the request returns.</p>
+      </div>
+
+      <h2>Without the app</h2>
+      <p>
+        Lost the device or already uninstalled? Write to
+        <a href="mailto:privacy@relationos.app?subject=Account%20deletion%20request"
+          >privacy@relationos.app</a
+        >
+        from the address on the account, with the subject "Account deletion request". We confirm and
+        delete within 30 days; if you no longer control that mailbox, tell us your display name and
+        city so we can match the account.
+      </p>
+
+      <h2>What gets deleted</h2>
+      <table>
+        <tbody>
+          <tr>
+            <th>Deleted immediately</th>
+            <td>
+              Account and email, password hash, profile (name, city, birth date, avatar), sessions,
+              push tokens, invite codes, preferences, and the photos and rows you authored.
+            </td>
+          </tr>
+          <tr>
+            <th>Kept by your partner</th>
+            <td>
+              Your partner's account is untouched. Rows they authored, and the plans you share, stay
+              readable to them.
+            </td>
+          </tr>
+          <tr>
+            <th>Rolling backups</th>
+            <td>Copies age out within 30 days of the deletion.</td>
+          </tr>
+          <tr>
+            <th>Moderation records</th>
+            <td>
+              Reports you filed and blocks you made can be kept up to 12 months, without your
+              profile attached.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>Before you delete</h2>
+      <ul>
+        <li>Your partner stays paired to nothing — they see the unpair immediately.</li>
+        <li>An in-flight plan is not exported for you; screenshots are on you.</li>
+        <li>Want a copy first? Ask support for an export, then delete.</li>
+      </ul>
+
+      <h2>Deleting vs. unpairing vs. blocking</h2>
+      <p>
+        These are different. <strong>Unpair</strong> keeps your account and drops the connection.
+        <strong>Block</strong> unpairs and stops re-pairing. <strong>Delete</strong> removes the
+        account entirely. See the <a href="./community-guidelines.html">Community Guidelines</a> for
+        blocking.
+      </p>
+
+      <footer>
+        Details on hosted data are in the <a href="./privacy-policy.html">Privacy Policy</a>.
+      </footer>
+    </main>
+  </body>
+</html>

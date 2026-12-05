@@ -202,8 +202,9 @@ anything is uploaded):
 
 ### Where the Pune file came from
 
-It is the 41 venues from `data_feeding/generate_pune_seed.py` (which includes the
-41st, `Fort JadhavGADH`, absent from `supabase/seed/seed_all_places.sql`), with:
+It is the 41 venues from the retired `data_feeding/generate_pune_seed.py` (which
+includes the 41st, `Fort JadhavGADH`, absent from
+`supabase/seed/seed_all_places.sql`), with:
 
 - five venues' `moods` sanitised onto the enum
   (`Cafe Goodluck`, `Daily All Day`, `Marz-O-Rin`, `Kala Kollective`,
@@ -212,7 +213,8 @@ It is the 41 venues from `data_feeding/generate_pune_seed.py` (which includes th
   `<!DOCTYPE html>` pages from the old scraper, so 158 objects instead of 160;
 - a `curation` note per touched venue, so the file records its own history.
 
-`data_feeding/` is left exactly as it was: read-only reference, not the pipeline.
+`data_feeding/` now only holds `assests/` (the source photography above); its
+seed scripts were retired in favour of this dataset — see `data_feeding/README.md`.
 
 ## 4. Seeded catalogues and `--adopt-untagged`
 

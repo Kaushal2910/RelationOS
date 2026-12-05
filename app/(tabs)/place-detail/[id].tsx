@@ -20,15 +20,18 @@ import {
   CheckCircle,
   BookOpen,
   Navigation,
+  Flag,
 } from 'lucide-react-native';
 import * as Location from 'expo-location';
 import { useTheme } from '../../../theme/useTheme';
 import { useSessionStore } from '../../../stores/session';
 import { useDataScope } from '../../../lib/dataScope';
 import { usePlaceById, usePlaceImages, useMarkWishlistDone } from '../../../lib/queries/usePlace';
+import { useSubmitReport } from '../../../lib/queries/useModeration';
 import { priceLevelToRupees } from '../../../types/place';
 
 import { ImagePlaceholder } from '../../../components/ui/ImagePlaceholder';
+import { ReportModal } from '../../../components/moderation/ReportModal';
 
 export default function PlaceDetailScreen() {
   const insets = useSafeAreaInsets();
@@ -43,6 +46,8 @@ export default function PlaceDetailScreen() {
   const { data: place, isLoading: isLoadingPlace, isError: isPlaceError } = usePlaceById(id);
   const { data: imagesData, isLoading: isLoadingImages } = usePlaceImages(id, place?.cover_url);
   const markWishlistDone = useMarkWishlistDone(scope);
+  const submitReport = useSubmitReport(scope.userId);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [distanceKm, setDistanceKm] = useState<number | null>(null);
@@ -365,6 +370,14 @@ export default function PlaceDetailScreen() {
             <View className="flex-row" style={{ gap: 12 }}>
               <Pressable
                 className="flex h-11 w-11 items-center justify-center rounded-full border border-border active:opacity-70"
+                onPress={() => setReportOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Report this place"
+              >
+                <Flag size={20} color={tokens.textMuted} />
+              </Pressable>
+              <Pressable
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-border active:opacity-70"
                 onPress={handleShare}
                 accessibilityRole="button"
                 accessibilityLabel="Share"
@@ -415,6 +428,23 @@ export default function PlaceDetailScreen() {
           </Pressable>
         </View>
       </View>
+
+      {/* UGC report sheet (Apple 1.2): venues are user-visible content too —
+          inaccurate/closed/inappropriate listings get reported from here. */}
+      <ReportModal
+        visible={reportOpen}
+        onClose={() => setReportOpen(false)}
+        title="Report this place"
+        subtitle="Let us know if this venue is inaccurate, permanently closed or inappropriate."
+        onSubmit={async (reason, details) => {
+          await submitReport.mutateAsync({
+            targetType: 'place',
+            targetId: place.id,
+            reason,
+            details,
+          });
+        }}
+      />
     </View>
   );
 }

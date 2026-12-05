@@ -36,11 +36,15 @@ interface UpdateProfileInput {
   completeOnboarding?: boolean;
   /** 18+ verified birth date (YYYY-MM-DD) — written together with consent stamps. */
   birthDate?: string;
-  /** Consent timestamps (age 18+, terms, privacy) written together. */
+  /** Consent stamps (age 18+, terms, privacy, guidelines) + accepted version. */
   consent?: {
     ageVerifiedAt: string;
     termsAcceptedAt: string;
     privacyAcceptedAt: string;
+    /** 0026 column: when the community guidelines were accepted. */
+    contentGuidelinesAcceptedAt: string;
+    /** 0026 column: which Terms revision was accepted (lib/legal TERMS_VERSION). */
+    termsVersion: string;
   };
 }
 
@@ -69,6 +73,8 @@ export function useUpdateProfile(userId: string | undefined) {
               age_verified_at: consent.ageVerifiedAt,
               terms_accepted_at: consent.termsAcceptedAt,
               privacy_accepted_at: consent.privacyAcceptedAt,
+              content_guidelines_accepted_at: consent.contentGuidelinesAcceptedAt,
+              terms_version: consent.termsVersion,
             }
           : {}),
       };
