@@ -1,0 +1,747 @@
+{
+  "schemaVersion": 1,
+  "city": "Pune",
+  "cityKey": "pune",
+  "source": {
+    "notes": "Venues curated in data_feeding/generate_pune_seed.py; photography in data_feeding/assests/<slug>/. externalRef follows the 0023 slug formula btrim(lower(regexp_replace(city || \"-\" || name, \"[^a-zA-Z0-9]+\", \"-\", \"g\")), \"-\").",
+    "migratedFrom": ["data_feeding/generate_pune_seed.py", "supabase/seed/seed_all_places.sql"]
+  },
+  "defaults": {
+    "source": "manual",
+    "isActive": true
+  },
+  "venues": [
+    {
+      "externalRef": "pune-vohuman-cafe",
+      "name": "Vohuman Cafe",
+      "slug": "vohuman_cafe",
+      "category": "cafe",
+      "description": "Iconic Irani cafe famous for cheese omelettes and bun maska — cosy, nostalgic, unpretentious.",
+      "area": "Camp",
+      "priceLevel": 1,
+      "avgCostInr": 300,
+      "rating": 4.5,
+      "moods": ["chill", "budget", "foodie"],
+      "tags": ["breakfast", "irani", "classic"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-the-flour-works",
+      "name": "The Flour Works",
+      "slug": "flour_works",
+      "category": "cafe",
+      "description": "Airy all-day European cafe with great coffee and a slow, sunlit weekend-brunch vibe.",
+      "area": "Kalyani Nagar",
+      "priceLevel": 2,
+      "avgCostInr": 900,
+      "rating": 4.4,
+      "moods": ["chill", "romantic", "indoor"],
+      "tags": ["brunch", "coffee", "european"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-the-french-window-patisserie",
+      "name": "The French Window Patisserie",
+      "slug": "french_window",
+      "category": "cafe",
+      "description": "Charming European-style patisserie with a cozy, pet-friendly garden courtyard.",
+      "area": "Koregaon Park",
+      "priceLevel": 2,
+      "avgCostInr": 600,
+      "rating": 4.4,
+      "moods": ["chill", "romantic", "outdoor"],
+      "tags": ["bakery", "breakfast", "european"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-pimlico",
+      "name": "Pimlico",
+      "slug": "pimlico",
+      "category": "cafe",
+      "description": "Extremely Instagrammable cafe featuring stunning floral decor and international comfort food.",
+      "area": "Kothrud",
+      "priceLevel": 2,
+      "avgCostInr": 1200,
+      "rating": 4.2,
+      "moods": ["romantic", "chill", "indoor"],
+      "tags": ["floral", "instagrammable", "continental"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-11-east-street-cafe",
+      "name": "11 East Street Cafe",
+      "slug": "east_street",
+      "category": "cafe",
+      "description": "Lively London-themed cafe complete with a iconic red double-decker bus and classic British street vibes.",
+      "area": "Camp",
+      "priceLevel": 2,
+      "avgCostInr": 1200,
+      "rating": 4.3,
+      "moods": ["chill", "foodie", "indoor"],
+      "tags": ["london-theme", "classic", "breakfast"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-cafe-goodluck",
+      "name": "Cafe Goodluck",
+      "slug": "cafe_goodluck",
+      "category": "cafe",
+      "description": "Famous historic eatery, legendary for bun maska, double omelette, and classic tea.",
+      "area": "Deccan Gymkhana",
+      "priceLevel": 1,
+      "avgCostInr": 400,
+      "rating": 4.4,
+      "moods": ["chill", "budget", "foodie"],
+      "tags": ["vintage", "classic", "budget"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      },
+      "curation": {
+        "replacedMoods": ["classic", "irani", "breakfast"],
+        "droppedImages": [],
+        "reason": "moods \"classic\", \"irani\", \"breakfast\" are not mood_tag values → chill, budget, foodie"
+      }
+    },
+    {
+      "externalRef": "pune-le-plaisir",
+      "name": "Le Plaisir",
+      "slug": "le_plaisir",
+      "category": "cafe",
+      "description": "Incredibly popular European cafe, famous for artisanal macaroons, blueberry cheesecake, and pastas.",
+      "area": "Deccan Gymkhana",
+      "priceLevel": 2,
+      "avgCostInr": 1200,
+      "rating": 4.7,
+      "moods": ["foodie", "romantic", "indoor"],
+      "tags": ["european", "desserts", "popular"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-daily-all-day",
+      "name": "Daily All Day",
+      "slug": "daily_all_day",
+      "category": "cafe",
+      "description": "Beautiful, bright white aesthetic cafe with a gorgeous outdoor area and global bistro food.",
+      "area": "Koregaon Park",
+      "priceLevel": 2,
+      "avgCostInr": 1500,
+      "rating": 4.5,
+      "moods": ["chill", "foodie", "outdoor"],
+      "tags": ["bistro", "drinks", "chic"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      },
+      "curation": {
+        "replacedMoods": ["aesthetic", "brunch"],
+        "droppedImages": [],
+        "reason": "moods \"aesthetic\", \"brunch\" are not mood_tag values → chill, foodie, outdoor"
+      }
+    },
+    {
+      "externalRef": "pune-marz-o-rin",
+      "name": "Marz-O-Rin",
+      "slug": "marzorin",
+      "category": "cafe",
+      "description": "Historic multi-story building, famous for sandwiches, rolls, and cold coffee.",
+      "area": "Camp",
+      "priceLevel": 1,
+      "avgCostInr": 400,
+      "rating": 4.4,
+      "moods": ["budget", "chill", "foodie"],
+      "tags": ["sandwiches", "nostalgic", "quick-bite"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      },
+      "curation": {
+        "replacedMoods": ["heritage", "classic"],
+        "droppedImages": [],
+        "reason": "moods \"heritage\", \"classic\" are not mood_tag values → budget, chill, foodie"
+      }
+    },
+    {
+      "externalRef": "pune-kala-kollective",
+      "name": "Kala Kollective",
+      "slug": "kala_kollective",
+      "category": "cafe",
+      "description": "Art-themed cafe where couples can paint, craft, or attend pottery workshops together.",
+      "area": "Swargate",
+      "priceLevel": 2,
+      "avgCostInr": 800,
+      "rating": 4.5,
+      "moods": ["chill", "indoor", "romantic"],
+      "tags": ["art-cafe", "pottery", "workshop"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      },
+      "curation": {
+        "replacedMoods": ["creative"],
+        "droppedImages": [],
+        "reason": "moods \"creative\" are not mood_tag values → chill, indoor, romantic"
+      }
+    },
+    {
+      "externalRef": "pune-malaka-spice",
+      "name": "Malaka Spice",
+      "slug": "malaka_spice",
+      "category": "restaurant",
+      "description": "Lush garden seating and pan-Asian plates — a long-standing romantic dinner favourite.",
+      "area": "Koregaon Park",
+      "priceLevel": 3,
+      "avgCostInr": 1800,
+      "rating": 4.6,
+      "moods": ["romantic", "foodie", "outdoor"],
+      "tags": ["asian", "dinner", "garden"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-the-secret-garden",
+      "name": "The Secret Garden",
+      "slug": "secret_garden",
+      "category": "restaurant",
+      "description": "Lush, cottagecore-themed garden restaurant with craft beers and a magical, fairy-lit dinner vibe.",
+      "area": "Mundhwa",
+      "priceLevel": 3,
+      "avgCostInr": 1400,
+      "rating": 4,
+      "moods": ["romantic", "outdoor", "nightlife"],
+      "tags": ["garden", "beer", "dinner"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-sante-spa-cuisine",
+      "name": "Sante Spa Cuisine",
+      "slug": "sante_spa",
+      "category": "restaurant",
+      "description": "Peaceful, green restaurant specializing in healthy, organic, and vegan-friendly dining.",
+      "area": "Koregaon Park",
+      "priceLevel": 3,
+      "avgCostInr": 1600,
+      "rating": 4.5,
+      "moods": ["chill", "foodie", "outdoor"],
+      "tags": ["organic", "vegan", "healthy"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-l-apicio",
+      "name": "L'Apicio",
+      "slug": "apicio",
+      "category": "restaurant",
+      "description": "Elegant, modern European restaurant offering refined tasting menus and candle-lit romantic dining.",
+      "area": "Aundh",
+      "priceLevel": 3,
+      "avgCostInr": 2000,
+      "rating": 4.6,
+      "moods": ["romantic", "foodie", "indoor"],
+      "tags": ["european", "dinner", "fine-dining"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-alto-vino",
+      "name": "Alto Vino",
+      "slug": "alto_vino",
+      "category": "restaurant",
+      "description": "High-end Italian fine dining inside JW Marriott, offering a cozy and luxurious experience.",
+      "area": "Senapati Bapat Road",
+      "priceLevel": 3,
+      "avgCostInr": 3000,
+      "rating": 4.6,
+      "moods": ["romantic", "foodie", "indoor"],
+      "tags": ["fine-dining", "italian", "wine"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-boteco",
+      "name": "Boteco",
+      "slug": "boteco",
+      "category": "restaurant",
+      "description": "Pune's premier Brazilian restaurant, cozy wood-themed indoor seating and great grilled meats.",
+      "area": "Koregaon Park",
+      "priceLevel": 3,
+      "avgCostInr": 2500,
+      "rating": 4.5,
+      "moods": ["foodie", "romantic", "indoor"],
+      "tags": ["brazilian", "dinner", "steaks"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-sorriso",
+      "name": "Sorriso",
+      "slug": "sorriso",
+      "category": "restaurant",
+      "description": "Elegant Italian restaurant at Marriott Suites with pool-side view and candle-lit romantic dinners.",
+      "area": "Mundhwa",
+      "priceLevel": 3,
+      "avgCostInr": 2500,
+      "rating": 4.5,
+      "moods": ["romantic", "outdoor", "foodie"],
+      "tags": ["italian", "poolside", "romantic"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-baan-tao",
+      "name": "Baan Tao",
+      "slug": "baan_tao",
+      "category": "restaurant",
+      "description": "Award-winning pan-Asian restaurant at Hyatt Pune, featuring a beautiful outdoor water-body seating.",
+      "area": "Viman Nagar",
+      "priceLevel": 3,
+      "avgCostInr": 3000,
+      "rating": 4.6,
+      "moods": ["romantic", "outdoor", "indoor"],
+      "tags": ["asian", "water-features", "fine-dining"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-paasha",
+      "name": "Paasha",
+      "slug": "paasha",
+      "category": "restaurant",
+      "description": "Sprawling rooftop lounge at JW Marriott with panoramic views of Pune's skyline, cozy seating.",
+      "area": "Senapati Bapat Road",
+      "priceLevel": 3,
+      "avgCostInr": 3500,
+      "rating": 4.7,
+      "moods": ["romantic", "outdoor", "nightlife"],
+      "tags": ["rooftop", "skyline", "lounge"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-prem-s",
+      "name": "Prem's",
+      "slug": "prems",
+      "category": "restaurant",
+      "description": "Iconic open-air garden courtyard restaurant, relaxed and classic dining venue in Koregaon Park.",
+      "area": "Koregaon Park",
+      "priceLevel": 2,
+      "avgCostInr": 1200,
+      "rating": 4.4,
+      "moods": ["chill", "romantic", "outdoor"],
+      "tags": ["garden", "outdoor", "classic"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_2.jpg"]
+      },
+      "curation": {
+        "replacedMoods": [],
+        "droppedImages": ["gallery_1.jpg"],
+        "reason": "dropped gallery_1.jpg is not an image (<!DOCTYPE html><)"
+      }
+    },
+    {
+      "externalRef": "pune-elephant-co",
+      "name": "Elephant & Co.",
+      "slug": "elephant_co",
+      "category": "restaurant",
+      "description": "Leafy, pet-friendly gastropub with a chill vibe, excellent craft cocktails and local microbrews.",
+      "area": "Kalyani Nagar",
+      "priceLevel": 2,
+      "avgCostInr": 1600,
+      "rating": 4.5,
+      "moods": ["chill", "nightlife", "outdoor"],
+      "tags": ["gastropub", "cocktails", "pet-friendly"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-tales-spirits",
+      "name": "Tales & Spirits",
+      "slug": "tales_spirits",
+      "category": "restaurant",
+      "description": "Fun, vibrant bistro with a green outdoor seating area and creative cocktails.",
+      "area": "Senapati Bapat Road",
+      "priceLevel": 2,
+      "avgCostInr": 1400,
+      "rating": 4.4,
+      "moods": ["chill", "nightlife", "indoor"],
+      "tags": ["cocktails", "bistro", "chill"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_2.jpg"]
+      },
+      "curation": {
+        "replacedMoods": [],
+        "droppedImages": ["gallery_1.jpg"],
+        "reason": "dropped gallery_1.jpg is not an image (<!DOCTYPE html><)"
+      }
+    },
+    {
+      "externalRef": "pune-trikaya",
+      "name": "Trikaya",
+      "slug": "trikaya",
+      "category": "restaurant",
+      "description": "High-end rooftop pan-Asian dining with private cabanas and forest hills views.",
+      "area": "Bavdhan",
+      "priceLevel": 3,
+      "avgCostInr": 2000,
+      "rating": 4.3,
+      "moods": ["romantic", "outdoor", "foodie"],
+      "tags": ["rooftop", "cabanas", "asian"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-shisha-jazz-cafe",
+      "name": "Shisha Jazz Cafe",
+      "slug": "shisha_jazz",
+      "category": "live_music",
+      "description": "Leafy courtyard with live acoustic sets most evenings — mellow, candle-lit, made for two.",
+      "area": "Koregaon Park",
+      "priceLevel": 3,
+      "avgCostInr": 1500,
+      "rating": 4.3,
+      "moods": ["romantic", "nightlife", "chill"],
+      "tags": ["live-music", "evening", "courtyard"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-evviva-sky-lounge",
+      "name": "Evviva Sky Lounge",
+      "slug": "evviva_sky",
+      "category": "live_music",
+      "description": "Romantic rooftop lounge at Crowne Plaza, beautiful city views and great DJ music.",
+      "area": "Bund Garden Road",
+      "priceLevel": 3,
+      "avgCostInr": 2200,
+      "rating": 4.3,
+      "moods": ["romantic", "nightlife", "outdoor"],
+      "tags": ["rooftop", "lounge", "cocktails"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-high-spirits-cafe",
+      "name": "High Spirits Cafe",
+      "slug": "high_spirits",
+      "category": "live_music",
+      "description": "Pune's iconic backyard-style gig venue, great music, live bands, and community vibe.",
+      "area": "Koregaon Park",
+      "priceLevel": 2,
+      "avgCostInr": 1500,
+      "rating": 4.4,
+      "moods": ["chill", "nightlife", "outdoor"],
+      "tags": ["gigs", "backyard", "drinks"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-sinhagad-fort",
+      "name": "Sinhagad Fort",
+      "slug": "sinhagad_fort",
+      "category": "attraction",
+      "description": "Sunrise trek and misty ramparts with valley views — pithla-bhakri and hot chai at the top.",
+      "area": "Sinhagad",
+      "priceLevel": 1,
+      "avgCostInr": 200,
+      "rating": 4.7,
+      "moods": ["adventure", "nature", "outdoor"],
+      "tags": ["trek", "fort", "sunrise"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-okayama-friendship-garden",
+      "name": "Okayama Friendship Garden",
+      "slug": "okayama_garden",
+      "category": "attraction",
+      "description": "Serene 10-acre Japanese garden with tranquil ponds, wooden bridges, waterfalls, and scenic walks.",
+      "area": "Sinhagad Road",
+      "priceLevel": 1,
+      "avgCostInr": 50,
+      "rating": 4.5,
+      "moods": ["nature", "chill", "outdoor"],
+      "tags": ["japanese-garden", "walks", "peaceful"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-empress-botanical-garden",
+      "name": "Empress Botanical Garden",
+      "slug": "empress_garden",
+      "category": "attraction",
+      "description": "Massive, tranquil bio-diverse botanical garden ideal for long, peaceful walks amidst heritage trees.",
+      "area": "Camp",
+      "priceLevel": 1,
+      "avgCostInr": 50,
+      "rating": 4.4,
+      "moods": ["nature", "chill", "outdoor"],
+      "tags": ["botanical", "park", "walks"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-parvati-hill",
+      "name": "Parvati Hill",
+      "slug": "parvati_hill",
+      "category": "attraction",
+      "description": "Historical hilltop temple complex offering rewarding panoramic views of the city skyline during sunset.",
+      "area": "Parvati",
+      "priceLevel": 1,
+      "avgCostInr": 50,
+      "rating": 4.6,
+      "moods": ["adventure", "nature", "outdoor"],
+      "tags": ["sunset", "hill", "heritage"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-pawna-lake",
+      "name": "Pawna Lake",
+      "slug": "pawna_lake",
+      "category": "attraction",
+      "description": "Stunning lakeside camping getaway perfect for stargazing, bonfire nights, and romantic sunset views.",
+      "area": "Maval",
+      "priceLevel": 3,
+      "avgCostInr": 2500,
+      "rating": 4.7,
+      "moods": ["adventure", "nature", "romantic"],
+      "tags": ["camping", "lake", "stargazing"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-osho-garden",
+      "name": "Osho Garden",
+      "slug": "osho_garden",
+      "category": "attraction",
+      "description": "Serene, lush green escape perfect for quiet walks, meditative vibes, and escaping city noise.",
+      "area": "Koregaon Park",
+      "priceLevel": 1,
+      "avgCostInr": 0,
+      "rating": 4.4,
+      "moods": ["nature", "chill", "outdoor"],
+      "tags": ["meditation", "park", "walks"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-aga-khan-palace",
+      "name": "Aga Khan Palace",
+      "slug": "aga_khan",
+      "category": "attraction",
+      "description": "Historic palace with majestic Italian arches and sprawling green lawns, perfect for walks.",
+      "area": "Kalyani Nagar",
+      "priceLevel": 1,
+      "avgCostInr": 100,
+      "rating": 4.5,
+      "moods": ["nature", "chill", "outdoor"],
+      "tags": ["palace", "history", "gardens"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-khadakwasla-dam",
+      "name": "Khadakwasla Dam",
+      "slug": "khadakwasla",
+      "category": "attraction",
+      "description": "Scenic lake/dam view, perfect for evening walks, enjoying the breeze, and local street snacks.",
+      "area": "Sinhagad Road",
+      "priceLevel": 1,
+      "avgCostInr": 150,
+      "rating": 4.3,
+      "moods": ["nature", "chill", "outdoor"],
+      "tags": ["lake", "sunset", "scenic"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-mulshi-dam",
+      "name": "Mulshi Dam",
+      "slug": "mulshi_dam",
+      "category": "attraction",
+      "description": "Sprawling lake backwaters surrounded by green hills, ideal for a long drive and quiet picnic.",
+      "area": "Mulshi",
+      "priceLevel": 2,
+      "avgCostInr": 50,
+      "rating": 4.6,
+      "moods": ["nature", "adventure", "outdoor"],
+      "tags": ["picnic", "lake", "nature"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-lavasa-promenade",
+      "name": "Lavasa Promenade",
+      "slug": "lavasa",
+      "category": "attraction",
+      "description": "Waterfront promenade with Italian-style colorful buildings, great for strolls and long drives.",
+      "area": "Lavasa",
+      "priceLevel": 2,
+      "avgCostInr": 1000,
+      "rating": 4.2,
+      "moods": ["outdoor", "chill", "romantic"],
+      "tags": ["lakefront", "walks", "long-drive"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-vetal-tekdi",
+      "name": "Vetal Tekdi",
+      "slug": "vetal_tekdi",
+      "category": "attraction",
+      "description": "Highest point in Pune city, scenic sunrise/sunset hikes and peaceful forest trails.",
+      "area": "Kothrud",
+      "priceLevel": 1,
+      "avgCostInr": 0,
+      "rating": 4.6,
+      "moods": ["nature", "adventure", "outdoor"],
+      "tags": ["hill", "trek", "sunrise"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-gram-sanskruti-udyan",
+      "name": "Gram Sanskruti Udyan",
+      "slug": "gram_sanskruti",
+      "category": "attraction",
+      "description": "Unique cultural garden showcasing rural Maharashtra heritage, quiet walkways and exhibits.",
+      "area": "Pashan",
+      "priceLevel": 1,
+      "avgCostInr": 100,
+      "rating": 4.3,
+      "moods": ["nature", "chill", "outdoor"],
+      "tags": ["heritage", "park", "walks"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-pashan-lake",
+      "name": "Pashan Lake",
+      "slug": "pashan_lake",
+      "category": "attraction",
+      "description": "Quiet lake area popular for birdwatching and tranquil nature walks during sunrise.",
+      "area": "Pashan",
+      "priceLevel": 1,
+      "avgCostInr": 0,
+      "rating": 4.1,
+      "moods": ["nature", "chill", "outdoor"],
+      "tags": ["lake", "birds", "nature"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-chokhi-dhani",
+      "name": "Chokhi Dhani",
+      "slug": "chokhi_dhani",
+      "category": "attraction",
+      "description": "Rajasthani heritage village themed resort with puppet shows, cultural dances, and traditional buffet.",
+      "area": "Wagholi",
+      "priceLevel": 2,
+      "avgCostInr": 1800,
+      "rating": 4.2,
+      "moods": ["foodie", "outdoor", "chill"],
+      "tags": ["theme-village", "dinner", "culture"],
+      "images": {
+        "cover": "cover.jpg",
+        "gallery": ["gallery_1.jpg", "gallery_2.jpg"]
+      }
+    },
+    {
+      "externalRef": "pune-fort-jadhavgadh",
+      "name": "Fort JadhavGADH",
+      "slug": "fort_jadhavgadh",
+      "category": "attraction",
+      "description": "300-year-old Maratha fort converted into a heritage hotel; great for a luxury lunch or walk.",
+      "area": "Hadapsar",
+      "priceLevel": 3,
+      "avgCostInr": 3000,
+      "rating": 4.6,
+      "moods": ["romantic", "luxury", "outdoor"],
+      "tags": ["heritage", "fort", "luxury"],
+      "images": {
+        "optional": true,
+        "reason": "no photography harvested yet"
+      },
+      "curation": {
+        "replacedMoods": ["heritage"],
+        "droppedImages": [],
+        "reason": "moods \"heritage\" are not mood_tag values → romantic, luxury, outdoor"
+      }
+    }
+  ]
+}
