@@ -22,16 +22,20 @@ const CITY_OPTIONS = ['Pune', 'Mumbai', 'Bengaluru'];
 const LEGAL_LINKS = [
   { key: 'terms', label: 'Terms of Service', url: TERMS_URL },
   { key: 'privacy', label: 'Privacy Policy', url: PRIVACY_URL },
-  { key: 'guidelines', label: 'Content Guidelines', url: GUIDELINES_URL },
+  { key: 'guidelines', label: 'Community Guidelines', url: GUIDELINES_URL },
 ] as const;
 
 /**
  * Profile setup (P1, extended in PR 1.2 with the 18+ age gate).
  * Name + city, an 18+ UTC-safe birth_date, and explicit consent checkboxes
- * for Terms / Privacy / Content Guidelines are all required before
- * onboarded_at can be stamped. Consent rows persist via useUpdateProfile
- * (0023 columns, verified by the DB trigger). `TODO(PR-3.2)` swaps the
- * placeholder legal URLs for production pages.
+ * for Terms / Privacy / Community Guidelines are all required before
+ * onboarded_at can be stamped.
+ *
+ * Consent persistence (PR 3.2): `consentTimestamps()` supplies one ISO instant
+ * for `age_verified_at`, `terms_accepted_at`, `privacy_accepted_at` and
+ * `content_guidelines_accepted_at` (0026 column) plus the accepted
+ * `terms_version`, and `useUpdateProfile` writes all five in the same UPDATE —
+ * typed against the generated schema, so no `as any` casts are involved.
  */
 export default function OnboardingProfileScreen() {
   const insets = useSafeAreaInsets();
@@ -83,7 +87,7 @@ export default function OnboardingProfileScreen() {
       return;
     }
     if (!allConsented) {
-      setFormError('Please confirm the Terms, Privacy Policy and Content Guidelines.');
+      setFormError('Please confirm the Terms, Privacy Policy and Community Guidelines.');
       return;
     }
 

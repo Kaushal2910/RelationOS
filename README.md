@@ -75,17 +75,18 @@ odd `supabase_*` container before starting again.
 
 ## Scripts
 
-| Command                           | What it does                                                                                                                                                                               |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `npm test`                        | Jest unit tests (`jest-expo` preset). Suites: `lib/auth`, `lib/pairing`, `lib/sessionStorage`, error reporting (logger → `error_logs`), RPC SQL contract tests, theme-contrast spot-check. |
-| `npm run test:watch`              | Jest in watch mode                                                                                                                                                                         |
-| `npx tsc --noEmit`                | Strict typecheck (must be green before PR)                                                                                                                                                 |
-| `npm run android` / `npm run ios` | Native run against a connected device                                                                                                                                                      |
-| `npm run web`                     | Web preview (Supabase works; SecureStore falls back)                                                                                                                                       |
-| `npm run db:start` / `db:stop`    | Start / stop the local Docker stack (`db:stop` also deletes its volumes)                                                                                                                   |
-| `npm run db:reset`                | Recreate the local database from migrations + seed                                                                                                                                         |
-| `npm run test:db`                 | Live RLS/retention integration tests against the local stack (`db:reset` first)                                                                                                            |
-| `npm run env:local` / `env:lan`   | Rewrite `.env.local` for the host / a physical device on the LAN                                                                                                                           |
+| Command                                | What it does                                                                                                                                                                               |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm test`                             | Jest unit tests (`jest-expo` preset). Suites: `lib/auth`, `lib/pairing`, `lib/sessionStorage`, error reporting (logger → `error_logs`), RPC SQL contract tests, theme-contrast spot-check. |
+| `npm run test:watch`                   | Jest in watch mode                                                                                                                                                                         |
+| `npx tsc --noEmit`                     | Strict typecheck (must be green before PR)                                                                                                                                                 |
+| `npm run android` / `npm run ios`      | Native run against a connected device                                                                                                                                                      |
+| `npm run web`                          | Web preview (Supabase works; SecureStore falls back)                                                                                                                                       |
+| `npm run db:start` / `db:stop`         | Start / stop the local Docker stack (`db:stop` also deletes its volumes)                                                                                                                   |
+| `npm run db:reset`                     | Recreate the local database from migrations + seed                                                                                                                                         |
+| `npm run test:db`                      | Live RLS/retention integration tests against the local stack (`db:reset` first)                                                                                                            |
+| `node scripts/test-moderation-rls.mjs` | Live reporting/blocking RLS tests for migration 0027 (`db:reset` first)                                                                                                                    |
+| `npm run env:local` / `env:lan`        | Rewrite `.env.local` for the host / a physical device on the LAN                                                                                                                           |
 
 ### Notes on the test setup
 

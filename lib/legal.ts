@@ -1,11 +1,24 @@
 /**
- * Legal copy + consent constants (PR 1.2).
- * `TODO(PR-3.2)` — swap the placeholder URLs for the production legal pages.
+ * Legal copy + consent constants.
+ *
+ * The documents themselves live in `docs/legal/*.html` (static, no build step)
+ * and are published at the URLs below — see `docs/store-submission.md` for the
+ * hosting checklist. `TERMS_VERSION` is the revision stamped onto
+ * `profiles.terms_version` at onboarding; bump it whenever the Terms change so
+ * an accepted version can never be confused with the current one.
  */
 export const TERMS_VERSION = '2026-02-14';
-export const TERMS_URL = 'https://relationos.app/legal/terms'; // TODO(PR-3.2)
-export const PRIVACY_URL = 'https://relationos.app/legal/privacy'; // TODO(PR-3.2)
-export const GUIDELINES_URL = 'https://relationos.app/legal/guidelines'; // TODO(PR-3.2)
+
+const LEGAL_BASE_URL = 'https://relationos.app/legal';
+
+export const TERMS_URL = `${LEGAL_BASE_URL}/terms-of-service`;
+export const PRIVACY_URL = `${LEGAL_BASE_URL}/privacy-policy`;
+export const GUIDELINES_URL = `${LEGAL_BASE_URL}/community-guidelines`;
+/**
+ * Public account-deletion page. Google Play's Data Safety form requires a web
+ * URL that explains deletion for users who no longer have the app installed.
+ */
+export const DELETE_ACCOUNT_URL = `${LEGAL_BASE_URL}/delete-account`;
 
 /**
  * UTC-safe "is this birth date at least 18 years old today?" check.
@@ -46,16 +59,24 @@ export function isAdult18(birthDate: string | null | undefined): boolean {
   return now.getTime() >= eighteenth;
 }
 
-/** All accepted-consent timestamps are derived from a single "now". */
+/**
+ * All accepted-consent timestamps are derived from a single "now", so the four
+ * consent rows on `profiles` can never straddle a clock tick. `0026` added the
+ * guidelines timestamp; `0027` persists the version alongside them.
+ */
 export function consentTimestamps(now = new Date()): {
   ageVerifiedAt: string;
   termsAcceptedAt: string;
   privacyAcceptedAt: string;
+  contentGuidelinesAcceptedAt: string;
+  termsVersion: string;
 } {
   const iso = now.toISOString();
   return {
     ageVerifiedAt: iso,
     termsAcceptedAt: iso,
     privacyAcceptedAt: iso,
+    contentGuidelinesAcceptedAt: iso,
+    termsVersion: TERMS_VERSION,
   };
 }

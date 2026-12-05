@@ -32,9 +32,20 @@ export async function generateInviteCode(userId: string): Promise<GeneratedInvit
   return { code: row.code, coupleId: row.couple_id };
 }
 
-/** The structured failure codes `redeem_invite_code` (0024) can return. */
+/**
+ * The structured failure codes `redeem_invite_code` can return.
+ *
+ * `blocked` arrives with 0027: a block in EITHER direction vetoes pairing, so a
+ * fresh code from someone you blocked (or who blocked you) no longer works.
+ */
 export type RedeemErrorCode =
-  'rate_limited' | 'expired' | 'invalid' | 'already_paired' | 'self_code' | 'already_used';
+  | 'rate_limited'
+  | 'expired'
+  | 'invalid'
+  | 'already_paired'
+  | 'self_code'
+  | 'already_used'
+  | 'blocked';
 
 /** Human copy for every redeem failure code (tests pin these). */
 export const REDEEM_ERROR_COPY: Record<RedeemErrorCode, string> = {
@@ -44,6 +55,8 @@ export const REDEEM_ERROR_COPY: Record<RedeemErrorCode, string> = {
   already_paired: "You're already paired with someone.",
   self_code: "That's your own code — share it with your partner instead.",
   already_used: 'That code has already been used.',
+  blocked:
+    "You can't pair with this person. One of you has blocked the other — unblock them to reconnect.",
 };
 
 function copyForError(raw: string): string {

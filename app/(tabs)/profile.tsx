@@ -8,12 +8,14 @@ import {
   Pressable,
   Modal,
   Switch,
+  Linking,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useColorScheme } from 'nativewind';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as WebBrowser from 'expo-web-browser';
 import {
   User,
   ChevronRight,
@@ -25,22 +27,48 @@ import {
   Check,
   Flame,
   Moon,
+  Shield,
+  FileText,
+  Scale,
+  UserX,
 } from 'lucide-react-native';
 import { useTheme } from '../../theme/useTheme';
 import { useSessionStore } from '../../stores/session';
 import { useProfile, useCouple, usePartnerProfile, useUnpair } from '../../lib/queries/useProfile';
+import { useBlockPartnerAndUnpair, type ReportReason } from '../../lib/queries/useModeration';
 import { signOut, deleteAccount } from '../../lib/auth';
 import { TextField } from '../../components/ui/TextField';
 import { Button } from '../../components/ui/Button';
+import { ReportModal } from '../../components/moderation/ReportModal';
+import { DELETE_ACCOUNT_URL, GUIDELINES_URL, PRIVACY_URL, TERMS_URL } from '../../lib/legal';
 import { differenceInDays, parseISO, format } from 'date-fns';
+
+/** The published documents, in the order they appear under "Legal". */
+const LEGAL_DOCS = [
+  { key: 'privacy', label: 'Privacy Policy', url: PRIVACY_URL, icon: Shield },
+  { key: 'terms', label: 'Terms of Service', url: TERMS_URL, icon: FileText },
+  { key: 'guidelines', label: 'Community Guidelines', url: GUIDELINES_URL, icon: Scale },
+] as const;
+
+/** Open a legal document in the in-app browser, falling back to the OS handler. */
+function openLegalDocument(url: string): void {
+  WebBrowser.openBrowserAsync(url).catch(() => {
+    Linking.openURL(url).catch(() => {});
+  });
+}
 
 /**
  * Profile & Settings screen.
  *
  * Clean single-purpose layout: identity header, connection card (with real
- * partner info + unpair contextual to the connection), working preferences
- * (appearance toggles, about), and an account section (log out, delete).
- * No top bar, no placeholder "coming soon" rows.
+ * partner info, unpair and report/block contextual to the connection), working
+ * preferences (appearance toggles, about), legal documents and an account
+ * section (log out, delete). No top bar, no placeholder "coming soon" rows.
+ *
+ * PR 3.2 additions: the three legal documents open in an in-app browser
+ * (`expo-web-browser`), "Report & Block Partner" records a block + optional
+ * report and unpairs through the 0027 RPC, and account deletion points at the
+ * public web page Play Data Safety requires.
  */
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
@@ -64,6 +92,40 @@ export default function ProfileScreen() {
 
   // Mutations
   const unpair = useUnpair(userId);
+  const blockPartner = useBlockPartnerAndUnpair(userId);
+
+  // Report & Block: the sheet is shown after a confirmation step; `blockOnly`
+  // skips the reason picker and just records the block + unpair.
+  const [reportBlockOpen, setReportBlockOpen] = useState(false);
+  const [blocking, setBlocking] = useState(false);
+
+  const runBlock = async (reason: ReportReason | null, details?: string) => {
+    setBlocking(true);
+    try {
+      await blockPartner.mutateAsync({ reason, details });
+    } finally {
+      setBlocking(false);
+    }
+  };
+
+  const handleReportBlock = () => {
+    Alert.alert(
+      'Report & Block Partner?',
+      `You will be unpaired from ${partner?.display_name ?? 'your partner'} and they will no longer be able to pair with you. Shared plans and memories disappear for you after 30 days.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Block only',
+          onPress: () => {
+            runBlock(null).catch((err: unknown) =>
+              Alert.alert('Could not block', err instanceof Error ? err.message : 'Try again.'),
+            );
+          },
+        },
+        { text: 'Report & Block', style: 'destructive', onPress: () => setReportBlockOpen(true) },
+      ],
+    );
+  };
 
   // Account deletion (typed confirmation, GDPR/App Store self-service)
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
@@ -269,6 +331,21 @@ export default function ProfileScreen() {
                     <Link2Off size={18} color={tokens.textMuted} />
                     <Text className="font-inter text-body text-text">Unpair Connection</Text>
                   </Pressable>
+
+                  {/* Report & Block — Apple 1.2 requires it next to the account
+                      you interact with, not buried in a settings submenu. */}
+                  <Pressable
+                    onPress={handleReportBlock}
+                    disabled={blocking}
+                    accessibilityRole="button"
+                    accessibilityLabel="Report and block partner"
+                    className="flex-row items-center gap-md border-t border-border/50 p-base transition-colors active:bg-surface-alt"
+                  >
+                    <UserX size={18} color={tokens.pass} />
+                    <Text className="font-inter text-body text-pass">
+                      Report &amp; Block Partner
+                    </Text>
+                  </Pressable>
                 </>
               ) : (
                 <View className="items-center p-base">
@@ -353,7 +430,37 @@ export default function ProfileScreen() {
             </View>
           </View>
 
-          {/* Group 3: Account */}
+          {/* Group 3: Legal — the published documents, opened in-app */}
+          <View className="mb-base">
+            <Text className="mb-xs px-md font-inter-bold text-overline uppercase text-text-subtle">
+              Legal
+            </Text>
+            <View className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+              {LEGAL_DOCS.map((doc, index) => {
+                const Icon = doc.icon;
+                return (
+                  <Pressable
+                    key={doc.key}
+                    onPress={() => openLegalDocument(doc.url)}
+                    accessibilityRole="link"
+                    accessibilityLabel={doc.label}
+                    className={[
+                      'flex-row items-center justify-between p-base transition-colors active:bg-surface-alt',
+                      index < LEGAL_DOCS.length - 1 ? 'border-b border-border/50' : '',
+                    ].join(' ')}
+                  >
+                    <View className="flex-row items-center gap-md">
+                      <Icon size={20} color={tokens.primary} />
+                      <Text className="font-inter text-body text-text">{doc.label}</Text>
+                    </View>
+                    <ChevronRight size={18} color={tokens.textSubtle} />
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          {/* Group 4: Account */}
           <View className="mb-base">
             <Text className="mb-xs px-md font-inter-bold text-overline uppercase text-text-subtle">
               Account
@@ -391,6 +498,18 @@ export default function ProfileScreen() {
         </ScrollView>
       )}
 
+      {/* Report & Block sheet — the reason picker for the confirmed block */}
+      <ReportModal
+        visible={reportBlockOpen}
+        onClose={() => setReportBlockOpen(false)}
+        title="Report & Block partner"
+        subtitle="Blocking unpairs you both and stops them re-pairing with your code. Tell us what happened so we can review it."
+        submitLabel="Report & Block"
+        onSubmit={async (reason, details) => {
+          await runBlock(reason, details);
+        }}
+      />
+
       {/* Delete Account — typed confirmation (GDPR / App Store) */}
       <Modal
         visible={deleteModalVisible}
@@ -417,6 +536,16 @@ export default function ProfileScreen() {
               autoCapitalize="characters"
               autoCorrect={false}
             />
+            <Pressable
+              onPress={() => openLegalDocument(DELETE_ACCOUNT_URL)}
+              accessibilityRole="link"
+              accessibilityLabel="Account deletion policy"
+              className="mb-sm self-start"
+            >
+              <Text className="font-inter-medium text-caption text-primary underline">
+                How deletion works
+              </Text>
+            </Pressable>
             <View className="mt-base gap-sm">
               <Button
                 label="Delete my account"

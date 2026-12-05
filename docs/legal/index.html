@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Legal — RelationOS</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --fg: #22181c;
+        --muted: #6b5b61;
+        --bg: #fdfbfa;
+        --accent: #b6465f;
+        --rule: #e8dcdd;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --fg: #f5eeef;
+          --muted: #b7a6ab;
+          --bg: #161013;
+          --accent: #e58ba0;
+          --rule: #33262b;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          16px/1.6 -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+      }
+      main {
+        max-width: 34rem;
+        margin: 0 auto;
+        padding: 3rem 1.25rem 5rem;
+      }
+      h1 {
+        font-size: 1.7rem;
+        margin: 0 0 0.35rem;
+      }
+      p.meta {
+        color: var(--muted);
+        margin: 0 0 2rem;
+        font-size: 0.9rem;
+      }
+      a.doc {
+        display: block;
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        padding: 0.95rem 1rem;
+        margin-bottom: 0.65rem;
+        color: inherit;
+        text-decoration: none;
+      }
+      a.doc:hover {
+        border-color: var(--accent);
+      }
+      a.doc strong {
+        display: block;
+        color: var(--accent);
+      }
+      a.doc span {
+        color: var(--muted);
+        font-size: 0.88rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Legal</h1>
+      <p class="meta">RelationOS · Version 1.0 · Effective 14 February 2026</p>
+
+      <a class="doc" href="./privacy-policy.html">
+        <strong>Privacy Policy</strong>
+        <span>What we store, why, and how to have it removed.</span>
+      </a>
+      <a class="doc" href="./terms-of-service.html">
+        <strong>Terms of Service</strong>
+        <span>The agreement behind your account.</span>
+      </a>
+      <a class="doc" href="./community-guidelines.html">
+        <strong>Community Guidelines</strong>
+        <span>What is welcome, what is not, how reporting works.</span>
+      </a>
+      <a class="doc" href="./delete-account.html">
+        <strong>Delete your account</strong>
+        <span>Self-service deletion and exactly what it removes.</span>
+      </a>
+    </main>
+  </body>
+</html>

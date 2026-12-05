@@ -94,6 +94,40 @@ export type Database = {
           },
         ];
       };
+      content_reports: {
+        Row: {
+          created_at: string;
+          details: string | null;
+          id: string;
+          reason: string;
+          reporter_id: string;
+          status: string;
+          target_id: string;
+          target_type: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          details?: string | null;
+          id?: string;
+          reason: string;
+          reporter_id?: string;
+          status?: string;
+          target_id: string;
+          target_type: string;
+        };
+        Update: {
+          created_at?: string;
+          details?: string | null;
+          id?: string;
+          reason?: string;
+          reporter_id?: string;
+          status?: string;
+          target_id?: string;
+          target_type?: string;
+        };
+        Relationships: [];
+      };
       couples: {
         Row: {
           created_at: string | null;
@@ -669,6 +703,25 @@ export type Database = {
           },
         ];
       };
+      user_blocks: {
+        Row: {
+          blocked_id: string;
+          blocker_id: string;
+          created_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          blocked_id: string;
+          blocker_id?: string;
+          created_at?: string;
+        };
+        Update: {
+          blocked_id?: string;
+          blocker_id?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       wishlist: {
         Row: {
           both_liked_at: string | null;
@@ -727,6 +780,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      block_partner_and_unpair: {
+        Args: { p_details?: string; p_reason?: string };
+        Returns: undefined;
+      };
       create_invite_code: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -1085,3 +1142,7 @@ export type DailySnapRow = Tables<'daily_snaps'>;
 export type WishlistRow = Tables<'wishlist'>;
 
 export type PushTokenRow = Tables<'push_tokens'>;
+
+export type ContentReportRow = Tables<'content_reports'>;
+
+export type UserBlockRow = Tables<'user_blocks'>;

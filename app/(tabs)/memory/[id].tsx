@@ -14,7 +14,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
-import { ArrowLeft, Lock, Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { ArrowLeft, Lock, Pencil, Plus, Trash2, Flag } from 'lucide-react-native';
 import {
   useMemoryById,
   useUpdateMemory,
@@ -24,10 +24,12 @@ import {
   memoryKeys,
 } from '../../../lib/queries/useMemories';
 import { usePartnerProfile } from '../../../lib/queries/useProfile';
+import { useSubmitReport } from '../../../lib/queries/useModeration';
 import { useDataScope } from '../../../lib/dataScope';
 import { getSignedMemoryUrls, uploadMemoryPhoto, deleteMemoryPhoto } from '../../../lib/storage';
 import { resizeIfNeeded } from '../../../lib/imageResize';
 import { Button } from '../../../components/ui/Button';
+import { ReportModal } from '../../../components/moderation/ReportModal';
 import { useTheme } from '../../../theme/useTheme';
 
 export default function MemoryDetailScreen() {
@@ -41,6 +43,8 @@ export default function MemoryDetailScreen() {
   const { mutate: updateMemory, isPending: isSharing } = useUpdateMemory(scope);
   const { mutate: deleteMemory } = useDeleteMemory(scope);
   const { data: partner } = usePartnerProfile(scope.userId, scope.coupleId);
+  const submitReport = useSubmitReport(scope.userId);
+  const [reportOpen, setReportOpen] = useState(false);
   const [urls, setUrls] = useState<Map<string, string>>(new Map());
   const [addingPhotos, setAddingPhotos] = useState(false);
   const [photoPage, setPhotoPage] = useState(0);
@@ -299,6 +303,14 @@ export default function MemoryDetailScreen() {
           <ArrowLeft size={22} color={tokens.text} />
         </Pressable>
         <Pressable
+          onPress={() => setReportOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Report memory"
+          className="h-11 w-11 items-center justify-center rounded-full bg-surface/90"
+        >
+          <Flag size={20} color={tokens.textMuted} />
+        </Pressable>
+        <Pressable
           onPress={handleDelete}
           accessibilityRole="button"
           accessibilityLabel="Delete memory"
@@ -307,6 +319,22 @@ export default function MemoryDetailScreen() {
           <Trash2 size={20} color={tokens.pass} />
         </Pressable>
       </View>
+
+      {/* UGC report sheet (Apple 1.2): a shared memory is user-generated content. */}
+      <ReportModal
+        visible={reportOpen}
+        onClose={() => setReportOpen(false)}
+        title="Report this memory"
+        subtitle="Report inappropriate, abusive or privacy-breaking photos and notes."
+        onSubmit={async (reason, details) => {
+          await submitReport.mutateAsync({
+            targetType: 'memory',
+            targetId: memory.id,
+            reason,
+            details,
+          });
+        }}
+      />
     </View>
   );
 }
